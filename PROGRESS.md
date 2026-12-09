@@ -1,12 +1,12 @@
-# Progress
+# Phase 1 — Scheduling dashboard
 
-- [x] Verify host and create isolated local Git repository
-- [x] Install project-local Node 24 and initial tooling
-- [x] Initial read-only fictional SQLite schedule and React view
-- [ ] Create private GitHub repository and push (GitHub authentication needed)
-- [ ] Date-aware scheduling, recurrence, filters and management editing
-- [ ] Request management, audit and coverage engine with tests
-- [ ] Teams SDK bot, Adaptive Cards, and Playground verification
-- [ ] Excel import and export; resolve dependency advisory first
-- [ ] Tenant setup documentation and production authentication
-- [ ] End-to-end demonstration validation
+- [x] Continue in the existing standalone repository and preserve the original sample database table.
+- [x] Remove unused Excel, Teams, and Playground dependencies; verify dependency audit.
+- [x] Date-aware Monday–Saturday spreadsheet, multiple sessions, navigation and recurring master with alternating Saturdays.
+- [x] RBT, BCBA, client, location, day and assignment filters; individual weekly hours.
+- [x] Create, edit, assign, cancel, mark coverage and remove dated sessions with SQLite persistence and overlap checks.
+- [x] Responsive layout, light/dark themes and keyboard-accessible controls.
+- [x] API tests, browser interaction tests, build and audit.
+- [ ] Authenticate GitHub CLI, create the private repository and push local commits.
+
+Teams, AI, Excel, requests, production authentication and deployment are deliberately outside this milestone.

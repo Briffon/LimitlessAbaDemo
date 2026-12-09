@@ -1,0 +1,40 @@
+{
+  "name": "limitless-ai-demo",
+  "version": "1.0.0",
+  "main": "index.js",
+  "scripts": {
+    "dev": "concurrently -k \"tsx watch apps/api/src/server.ts\" \"vite --config apps/web/vite.config.ts apps/web\"",
+    "build": "tsc --noEmit && vite build --config apps/web/vite.config.ts apps/web",
+    "test": "node --experimental-strip-types --test apps/api/src/*.test.ts",
+    "playground": "agentsplayground -e http://localhost:3978/api/messages -c emulator"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "description": "Fictional local ABA scheduling demo",
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.3.5",
+    "@types/express": "^5.0.6",
+    "@types/node": "^24.19.4",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "concurrently": "^9.2.5",
+    "node": "^24.23.0",
+    "tailwindcss": "^4.3.5",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.2"
+  },
+  "dependencies": {
+    "@microsoft/m365agentsplayground": "^0.2.31",
+    "@microsoft/teams.apps": "^2.2.2",
+    "@microsoft/teams.cards": "^2.2.2",
+    "exceljs": "^4.4.0",
+    "express": "^5.3.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "private": true,
+  "type": "module"
+}

@@ -1,0 +1,1 @@
+import {test} from 'node:test'; import {strict as assert} from 'node:assert'; import {DatabaseSync} from 'node:sqlite'; test('SQLite is available',()=>{const db=new DatabaseSync(':memory:'); assert.equal((db.prepare('select 1 as n').get() as {n:number}).n,1); db.close();});

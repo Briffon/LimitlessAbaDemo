@@ -1,0 +1,92 @@
+import { DatabaseSync } from 'node:sqlite';
+
+export type SessionInput = { date:string; start:string; end:string; rbt:string|null; bcba:string; client:string; location:string; status:'scheduled'|'coverage'|'canceled' };
+export type Session = SessionInput & { id:number; templateId:number|null };
+const DAY=86400000;
+export function dateOf(value:string): Date {
+ if(!/^\d{4}-\d{2}-\d{2}$/.test(value)) throw new Error('Use a valid date in YYYY-MM-DD format.');
+ const d=new Date(value+'T00:00:00Z');
+ if(Number.isNaN(d.getTime()) || d.toISOString().slice(0,10)!==value) throw new Error('Invalid date.');
+ return d;
+}
+export function mondayOf(value:string): string { const d=dateOf(value); d.setUTCDate(d.getUTCDate()-((d.getUTCDay()+6)%7)); return d.toISOString().slice(0,10); }
+export function addDays(value:string,days:number):string {return new Date(dateOf(value).getTime()+days*DAY).toISOString().slice(0,10);}
+export function duration(start:string,end:string):number {const m=(s:string)=>Number(s.slice(0,2))*60+Number(s.slice(3));return (m(end)-m(start))/60;}
+const validTime=(s:unknown)=>typeof s==='string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(s);
+export function validate(input:unknown):SessionInput {
+ if(!input || typeof input!=='object') throw new Error('Session details are required.');
+ const x=input as Record<string,unknown>;
+ if(typeof x.date!=='string') throw new Error('Date is required.'); dateOf(x.date); if(dateOf(x.date).getUTCDay()===0) throw new Error('Sessions must be scheduled Monday through Saturday.');
+ if(!validTime(x.start)||!validTime(x.end)||String(x.start)>=String(x.end)) throw new Error('End time must be after start time.');
+ for(const key of ['bcba','client','location']) if(typeof x[key]!=='string'||!(x[key] as string).trim()||(x[key] as string).length>100) throw new Error(key+' is required.');
+ if(x.rbt!==null && (typeof x.rbt!=='string'||!x.rbt.trim()||x.rbt.length>100)) throw new Error('Choose an RBT or leave unassigned.');
+ if(!['scheduled','coverage','canceled'].includes(String(x.status))) throw new Error('Invalid status.');
+ return {date:x.date,start:x.start as string,end:x.end as string,rbt:x.rbt as string|null,bcba:(x.bcba as string).trim(),client:(x.client as string).trim(),location:(x.location as string).trim(),status:x.status as SessionInput['status']};
+}
+const seed=[
+ [0,'09:00','11:00','Maya Chen','Dr. Elena Rivera','Oliver W.','North Clinic','weekly'],
+ [0,'11:30','13:30','Jordan Ellis','Dr. Elena Rivera','Oliver W.','North Clinic','weekly'],
+ [0,'09:00','12:00','Avery Brooks','Dr. Sam Patel','Lily M.','South Clinic','weekly'],
+ [1,'09:00','12:00','Maya Chen','Dr. Sam Patel','Noah K.','North Clinic','weekly'],
+ [1,'13:00','16:00','Jordan Ellis','Dr. Elena Rivera','Sofia R.','North Clinic','weekly'],
+ [2,'09:00','12:00',null,'Dr. Elena Rivera','Oliver W.','North Clinic','weekly'],
+ [2,'13:00','16:00','Avery Brooks','Dr. Sam Patel','Lily M.','South Clinic','weekly'],
+ [3,'09:00','12:00','Jordan Ellis','Dr. Sam Patel','Noah K.','North Clinic','weekly'],
+ [3,'13:00','15:00','Maya Chen','Dr. Elena Rivera','Sofia R.','North Clinic','weekly'],
+ [4,'09:00','12:00','Avery Brooks','Dr. Elena Rivera','Oliver W.','North Clinic','weekly'],
+ [4,'13:00','16:00','Maya Chen','Dr. Sam Patel','Lily M.','South Clinic','weekly'],
+ [5,'09:00','12:00','Jordan Ellis','Dr. Sam Patel','Noah K.','North Clinic','alternate_a'],
+ [5,'09:00','12:00','Avery Brooks','Dr. Elena Rivera','Sofia R.','North Clinic','alternate_b']
+] as const;
+
+export function createScheduleStore(db:DatabaseSync) {
+ db.exec(`CREATE TABLE IF NOT EXISTS master_sessions(id INTEGER PRIMARY KEY, weekday INTEGER NOT NULL, start TEXT NOT NULL, end TEXT NOT NULL, rbt TEXT, bcba TEXT NOT NULL, client TEXT NOT NULL, location TEXT NOT NULL, recurrence TEXT NOT NULL);
+ CREATE TABLE IF NOT EXISTS schedule_weeks(week TEXT PRIMARY KEY);
+ CREATE TABLE IF NOT EXISTS schedule_sessions(id INTEGER PRIMARY KEY, date TEXT NOT NULL, start TEXT NOT NULL, end TEXT NOT NULL, rbt TEXT, bcba TEXT NOT NULL, client TEXT NOT NULL, location TEXT NOT NULL, status TEXT NOT NULL, template_id INTEGER);
+ CREATE INDEX IF NOT EXISTS schedule_date_idx ON schedule_sessions(date);`);
+ if(!(db.prepare('SELECT COUNT(*) n FROM master_sessions').get() as {n:number}).n) {
+  const stmt=db.prepare('INSERT INTO master_sessions(weekday,start,end,rbt,bcba,client,location,recurrence) VALUES(?,?,?,?,?,?,?,?)');
+  for(const row of seed) stmt.run(...row);
+ }
+ function master(){return db.prepare('SELECT id,weekday,start,end,rbt,bcba,client,location,recurrence FROM master_sessions ORDER BY weekday,start,id').all() as unknown as Array<{id:number;weekday:number;start:string;end:string;rbt:string|null;bcba:string;client:string;location:string;recurrence:string}>}
+ function ensureWeek(input:string) {
+  const week=mondayOf(input);
+  if(db.prepare('SELECT week FROM schedule_weeks WHERE week=?').get(week)) return week;
+  const parity=Math.round((dateOf(week).getTime()-dateOf('2026-01-05').getTime())/(7*DAY));
+  const insert=db.prepare('INSERT INTO schedule_sessions(date,start,end,rbt,bcba,client,location,status,template_id) VALUES(?,?,?,?,?,?,?,?,?)');
+  db.exec('BEGIN IMMEDIATE');
+  try {
+   if(!db.prepare('SELECT week FROM schedule_weeks WHERE week=?').get(week)){
+    for(const row of master()){
+     const even=((parity%2)+2)%2===0;
+     if(row.recurrence==='alternate_a'&&!even || row.recurrence==='alternate_b'&&even) continue;
+     insert.run(addDays(week,row.weekday),row.start,row.end,row.rbt,row.bcba,row.client,row.location,row.rbt?'scheduled':'coverage',row.id);
+    }
+    db.prepare('INSERT INTO schedule_weeks(week) VALUES(?)').run(week);
+   }
+   db.exec('COMMIT');
+  } catch(e){db.exec('ROLLBACK');throw e}
+  return week;
+ }
+ function list(input:string):Session[] {
+  const week=ensureWeek(input);
+  return db.prepare('SELECT id,date,start,end,rbt,bcba,client,location,status,template_id AS templateId FROM schedule_sessions WHERE date>=? AND date<? ORDER BY date,start,id').all(week,addDays(week,7)) as unknown as Session[];
+ }
+ function conflict(x:SessionInput,id?:number) {
+  if(!x.rbt||x.status==='canceled') return false;
+  ensureWeek(x.date);
+  return !!db.prepare("SELECT id FROM schedule_sessions WHERE date=? AND rbt=? AND status!='canceled' AND start<? AND end>? AND id!=? LIMIT 1").get(x.date,x.rbt,x.end,x.start,id??-1);
+ }
+ function save(input:unknown,id?:number):Session {
+  const x=validate(input);
+  if(id!==undefined && !db.prepare('SELECT id FROM schedule_sessions WHERE id=?').get(id)) throw new Error('Session not found.');
+  ensureWeek(x.date);
+  if(conflict(x,id)) throw new Error('This RBT already has an overlapping session on that date.');
+  let savedId=id;
+  if(id===undefined){ensureWeek(x.date);const result=db.prepare('INSERT INTO schedule_sessions(date,start,end,rbt,bcba,client,location,status) VALUES(?,?,?,?,?,?,?,?)').run(x.date,x.start,x.end,x.rbt,x.bcba,x.client,x.location,x.status);savedId=Number(result.lastInsertRowid);}
+  else db.prepare('UPDATE schedule_sessions SET date=?,start=?,end=?,rbt=?,bcba=?,client=?,location=?,status=? WHERE id=?').run(x.date,x.start,x.end,x.rbt,x.bcba,x.client,x.location,x.status,id);
+  return db.prepare('SELECT id,date,start,end,rbt,bcba,client,location,status,template_id AS templateId FROM schedule_sessions WHERE id=?').get(savedId!) as unknown as Session;
+ }
+ function remove(id:number){return Number(db.prepare('DELETE FROM schedule_sessions WHERE id=?').run(id).changes)>0}
+ return {master,list,save,remove};
+}

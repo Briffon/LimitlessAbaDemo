@@ -7,6 +7,6 @@
 - [x] Create, edit, assign, cancel, mark coverage and remove dated sessions with SQLite persistence and overlap checks.
 - [x] Responsive layout, light/dark themes and keyboard-accessible controls.
 - [x] API tests, browser interaction tests, build and audit.
-- [ ] Authenticate GitHub CLI, create the private repository and push local commits.
+- [x] Connect the private GitHub repository and push local commits.
 
 Teams, AI, Excel, requests, production authentication and deployment are deliberately outside this milestone.

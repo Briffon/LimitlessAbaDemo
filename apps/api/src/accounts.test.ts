@@ -53,3 +53,36 @@ test('every scheduled fictional employee can log in and sees only their own visi
   assert.ok(maya.some(s=>!['Oliver W.','Lily M.','Noah K.','Sofia R.'].includes(s.client)),'original demo employee should have expanded-schedule assignments');
  }finally{await new Promise<void>(r=>server.close(()=>r()));db.close()}
 });
+
+test('admin reassignment updates both employee views and only admin can change sessions',async()=>{
+ const db=new DatabaseSync(':memory:'),server=createApp(db).listen(0,'127.0.0.1');
+ await new Promise<void>(resolve=>server.once('listening',resolve));
+ const addr=server.address();if(!addr||typeof addr==='string')throw Error('missing port');
+ const base='http://127.0.0.1:'+addr.port;
+ async function login(username:string){
+  const res=await fetch(base+'/api/login',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({username,password:'demo123'})});
+  assert.equal(res.status,200);return res.headers.get('set-cookie')!.split(';')[0];
+ }
+ async function list(cookie:string){return (await (await fetch(base+'/api/sessions?week=2026-01-05',{headers:{cookie}})).json() as {sessions:{id:number}[]}).sessions}
+ try{
+  const admin=await login('admin'),maya=await login('maya'),arden=await login('arden.vale');
+  const initial={date:'2026-01-05',start:'19:00',end:'20:00',rbt:'Maya Chen',bcba:'Dr. Elena Rivera',client:'Fictional Case',location:'North Clinic',status:'scheduled'};
+  let res=await fetch(base+'/api/sessions',{method:'POST',headers:{cookie:admin,'content-type':'application/json'},body:JSON.stringify(initial)});
+  assert.equal(res.status,201);const created=await res.json() as {id:number};
+  assert.ok((await list(maya)).some(s=>s.id===created.id));
+  assert.ok(!(await list(arden)).some(s=>s.id===created.id));
+  const edited={...initial,date:'2026-01-06',start:'19:30',end:'20:30',rbt:'Arden Vale',client:'Fictional Revised',bcba:'Dr. Sam Patel',location:'South Clinic',status:'coverage'};
+  res=await fetch(base+'/api/sessions/'+created.id,{method:'PUT',headers:{cookie:admin,'content-type':'application/json'},body:JSON.stringify(edited)});
+  assert.equal(res.status,200);const saved=await res.json() as Record<string,unknown>;
+  for(const [key,value] of Object.entries(edited))assert.equal(saved[key],value);
+  assert.ok(!(await list(maya)).some(s=>s.id===created.id));
+  assert.ok((await list(arden)).some(s=>s.id===created.id));
+  for(const cookie of [maya,arden]){
+   assert.equal((await fetch(base+'/api/sessions/'+created.id,{method:'PUT',headers:{cookie,'content-type':'application/json'},body:JSON.stringify(initial)})).status,403);
+   assert.equal((await fetch(base+'/api/sessions/'+created.id,{method:'DELETE',headers:{cookie}})).status,403);
+  }
+  res=await fetch(base+'/api/sessions/'+created.id,{method:'DELETE',headers:{cookie:admin}});
+  assert.equal(res.status,204);
+  assert.ok(!(await list(arden)).some(s=>s.id===created.id));
+ }finally{await new Promise<void>(resolve=>server.close(()=>resolve()));db.close()}
+});

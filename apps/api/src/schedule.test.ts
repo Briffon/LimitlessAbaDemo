@@ -110,3 +110,22 @@ test('fictional weekday clients have multiple shifts without employee overlaps',
  }
  db.close();
 });
+
+test('all admin session fields survive database reopen and deletion stays deleted',()=>{
+ const dir=mkdtempSync(join(tmpdir(),'limitless-fields-')),path=join(dir,'test.sqlite');
+ let db=new DatabaseSync(path),store=createScheduleStore(db);
+ try{
+  const initial={date:'2026-01-05',start:'19:00',end:'20:00',rbt:'Maya Chen',bcba:'Dr. Elena Rivera',client:'Fictional Case',location:'North Clinic',status:'scheduled' as const};
+  const created=store.save(initial);
+  const edited={date:'2026-01-13',start:'19:30',end:'20:30',rbt:'Arden Vale',bcba:'Dr. Sam Patel',client:'Fictional Revised',location:'South Clinic',status:'coverage' as const};
+  store.save(edited,created.id);
+  assert.equal(store.list(initial.date).some(s=>s.id===created.id),false);
+  db.close();db=new DatabaseSync(path);store=createScheduleStore(db);
+  const restored=store.list(edited.date).find(s=>s.id===created.id);
+  assert.ok(restored);
+  for(const [key,value] of Object.entries(edited))assert.equal(restored[key as keyof typeof edited],value);
+  assert.equal(store.remove(created.id),true);
+  db.close();db=new DatabaseSync(path);store=createScheduleStore(db);
+  assert.equal(store.list(edited.date).some(s=>s.id===created.id),false);
+ }finally{db.close();rmSync(dir,{recursive:true,force:true})}
+});

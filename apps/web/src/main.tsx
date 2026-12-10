@@ -17,7 +17,7 @@ function time(s:string){const [h,m]=s.split(':').map(Number);return (h%12||12)+'
 function hours(s:Session){const n=(v:string)=>Number(v.slice(0,2))*60+Number(v.slice(3));return (n(s.end)-n(s.start))/60}
 function unique(values:(string|null)[]){return [...new Set(values.filter((x):x is string=>!!x))].sort()}
 const emptyFilters={rbt:'',bcba:'',client:'',location:'',day:'',assignment:''};
-async function api(url:string,options?:RequestInit){const res=await fetch(url,options);if(!res.ok){let msg='Could not complete the request.';try{msg=(await res.json()).error||msg}catch{}throw Error(msg)}return res.status===204?null:res.json()}
+async function api(url:string,options?:RequestInit){let res:Response;try{res=await fetch(url,options)}catch{throw Error('Cannot reach the scheduling service. Reload the preview or open it in the Windows browser.')}if(!res.ok){let msg='The scheduling service returned HTTP '+res.status+'.';try{msg=(await res.json()).error||msg}catch{}throw Error(msg)}return res.status===204?null:res.json()}
 
 function App(){
  const dialogRef=useRef<HTMLDivElement>(null);

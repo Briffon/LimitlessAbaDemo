@@ -25,6 +25,11 @@ test('dashboard navigation, filters, hours and editing survive reload',async()=>
   await page.getByRole('button',{name:'Sign in'}).click();
   await page.getByRole('columnheader',{name:/Monday/}).waitFor();
   if(process.env.DEMO_SCREENSHOT) await page.screenshot({path:process.env.DEMO_SCREENSHOT});
+  const mondayShortcut=page.getByRole('complementary',{name:'Weekly overview'}).getByRole('button',{name:/^Mon /});
+  await mondayShortcut.click();
+  assert.equal(await page.getByLabel('Day of week').inputValue(),'0');
+  await mondayShortcut.click();
+  assert.equal(await page.getByLabel('Day of week').inputValue(),'');
   const original=await page.locator('.week-label strong').textContent();
   await page.getByRole('button',{name:'Next week'}).click();assert.notEqual(await page.locator('.week-label strong').textContent(),original);
   await page.getByRole('button',{name:'Previous week'}).click();assert.equal(await page.locator('.week-label strong').textContent(),original);
@@ -85,9 +90,13 @@ test('dashboard navigation, filters, hours and editing survive reload',async()=>
   assert.equal(await page.getByRole('button',{name:/Add session$/}).count(),0);
   assert.ok((await page.locator('.session').count())>0);
   assert.equal(await page.locator('.session:not(:disabled)').count(),0);
+  assert.equal(await page.locator('html').getAttribute('data-theme'),'dark');
+  await page.getByRole('button',{name:'Switch to light mode'}).click();
+  assert.equal(await page.locator('html').getAttribute('data-theme'),'light');
   await page.getByRole('button',{name:'Switch to dark mode'}).click();
   assert.equal(await page.locator('html').getAttribute('data-theme'),'dark');
   await page.setViewportSize({width:390,height:844});
+  if(process.env.DEMO_SCREENSHOT) await page.screenshot({path:process.env.DEMO_SCREENSHOT+'.mobile.png'});
   assert.equal(await page.getByRole('heading',{name:'My schedule'}).count(),1);
   assert.ok(await page.locator('.grid-scroll').evaluate(el=>el.scrollWidth>el.clientWidth));
  }finally{await browser.close();await vite.close();await new Promise<void>(r=>api.close(()=>r()));db.close()}

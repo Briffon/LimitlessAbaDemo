@@ -16,6 +16,16 @@ test('day and week views, drawer, role access, and editing',async()=>{
   const page=await browser.newPage({viewport:{width:390,height:844}});
   await page.goto('http://127.0.0.1:'+ui.port);
   await page.getByLabel('Choose a demo account').waitFor();
+  const examples=await page.evaluate(async()=>{
+   const d=new Date(),day=(d.getDay()+6)%7;d.setDate(d.getDate()-day);
+   const week=[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');
+   return (await (await fetch('/api/demo-examples?week='+week)).json()).examples as {username:string;name:string;slots:number}[];
+  });
+  await page.locator('.example-account').first().waitFor();
+  assert.equal(await page.locator('.example-account').count(),examples.length);
+  assert.match(await page.locator('.example-account').first().innerText(),new RegExp(examples[0].slots+' slots'));
+  await page.locator('.example-account').first().click();
+  assert.equal(await page.getByLabel('Username').inputValue(),examples[0].username);
   if(process.env.DEMO_SCREENSHOT)await page.screenshot({path:process.env.DEMO_SCREENSHOT+'.login.png'});
   await page.getByLabel('Username').fill('admin');
   await page.getByLabel('Password',{exact:true}).fill('demo123');

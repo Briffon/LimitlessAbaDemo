@@ -28,6 +28,18 @@ export function createApp(db:DatabaseSync) {
  const current=(cookie:string|undefined)=>{const token=cookie?.split(';').map(x=>x.trim()).find(x=>x.startsWith('demo_session='))?.slice(13);return token?sessions.get(token):undefined};
  app.get('/api/health',(_req,res)=>res.json({ok:true,mode:'local-demo'}));
  app.get('/api/demo-accounts',(_req,res)=>res.json(users));
+ app.get('/api/demo-examples',(req,res)=>{
+  try{
+   const week=mondayOf(String(req.query.week||new Date().toISOString().slice(0,10)));
+   const counts=new Map<string,number>();
+   for(const visit of store.list(week))if(visit.rbt&&visit.status!=='canceled')counts.set(visit.rbt,(counts.get(visit.rbt)||0)+1);
+   const examples=users.filter(u=>u.discipline==='RBT'&&(counts.get(u.name)||0)>0)
+    .map(u=>({username:u.username,name:u.name,slots:counts.get(u.name)!}))
+    .sort((a,b)=>b.slots-a.slots||a.name.localeCompare(b.name)).slice(0,3);
+   return res.json({week,examples});
+  }catch(e){return res.status(400).json({error:(e as Error).message})}
+ });
+
  app.post('/api/login',(req,res)=>{
   const user=users.find(x=>x.username===String(req.body?.username||'').toLowerCase().trim());
   if(!user||req.body?.password!=='demo123')return res.status(401).json({error:'Incorrect demo username or password.'});

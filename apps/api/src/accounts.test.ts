@@ -4,7 +4,7 @@ import {DatabaseSync} from 'node:sqlite';
 import {createApp} from './app.ts';
 
 type Account={username:string;name:string;role:'admin'|'employee';discipline?:'RBT'|'BCBA'};
-type Visit={id:number;rbt:string|null;bcba:string;client:string};
+type Visit={id:number;rbt:string|null;bcba:string;client:string;status:string};
 
 test('every scheduled fictional employee can log in and sees only their own visits',async()=>{
  const db=new DatabaseSync(':memory:'),server=createApp(db).listen(0,'127.0.0.1');
@@ -34,6 +34,21 @@ test('every scheduled fictional employee can log in and sees only their own visi
    const denied=await fetch(base+'/api/sessions',{method:'POST',headers:{cookie,'content-type':'application/json'},body:'{}'});
    assert.equal(denied.status,403);
   }
+  const expectedExamples=(visits:Visit[])=>{
+   const counts=new Map<string,number>();
+   for(const visit of visits)if(visit.rbt&&visit.status!=='canceled')counts.set(visit.rbt,(counts.get(visit.rbt)||0)+1);
+   return accounts.filter(a=>a.discipline==='RBT'&&(counts.get(a.name)||0)>0)
+    .map(a=>({name:a.name,username:a.username,slots:counts.get(a.name)!}))
+    .sort((a,b)=>b.slots-a.slots||a.name.localeCompare(b.name)).slice(0,3);
+  };
+  const examples=async()=>await (await fetch(base+'/api/demo-examples?week=2026-01-05')).json() as {week:string;examples:{name:string;username:string;slots:number}[]};
+  assert.deepEqual((await examples()).examples,expectedExamples(all));
+  const target=all.find(s=>s.rbt===(expectedExamples(all)[0].name)&&s.status!=='canceled')!;
+  const canceled=await fetch(base+'/api/sessions/'+target.id,{method:'PUT',headers:{cookie:admin,'content-type':'application/json'},body:JSON.stringify({...target,status:'canceled'})});
+  assert.equal(canceled.status,200);
+  const updated=(await (await fetch(base+'/api/sessions?week=2026-01-05',{headers:{cookie:admin}})).json() as {sessions:Visit[]}).sessions;
+  assert.deepEqual((await examples()).examples,expectedExamples(updated));
+  assert.equal((await fetch(base+'/api/demo-examples?week=not-a-date')).status,400);
   const maya=all.filter(s=>s.rbt==='Maya Chen');
   assert.ok(maya.some(s=>!['Oliver W.','Lily M.','Noah K.','Sofia R.'].includes(s.client)),'original demo employee should have expanded-schedule assignments');
  }finally{await new Promise<void>(r=>server.close(()=>r()));db.close()}

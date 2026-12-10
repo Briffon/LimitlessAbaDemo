@@ -469,3 +469,5 @@ footer{margin:14px;color:var(--muted)}
 .weekly-total strong{font-size:16px;color:var(--text)}
 .weekly-rbt-summary>button{white-space:nowrap}
 @media(max-width:760px){.weekly-rbt-summary{display:grid;grid-template-columns:1fr auto;gap:10px;padding:12px 15px}.weekly-rbt-summary .weekly-total{margin:0;text-align:right}.weekly-rbt-summary>button{grid-column:1/-1;text-align:left;padding:0}.weekly-total small{max-width:180px}}
+
+.example-accounts{display:grid;gap:5px;margin:12px 0}.example-accounts>span{font-size:10px;text-transform:uppercase;letter-spacing:.06em;font-weight:700;color:var(--muted);margin-bottom:3px}.example-account{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;border:1px solid var(--line);border-radius:7px;background:var(--surface);color:var(--text);padding:8px 9px;text-align:left;font-size:11px}.example-account small{font-size:10px;color:var(--muted)}.example-account:hover{border-color:var(--accent)}

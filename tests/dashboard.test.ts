@@ -17,7 +17,11 @@ test('dashboard navigation, filters, hours and editing survive reload',async()=>
   const page=await browser.newPage({viewport:{width:1440,height:900}});
   await page.goto('http://127.0.0.1:'+address.port);
   await page.getByLabel('Username').fill('admin');
-  await page.getByLabel('Password').fill('demo123');
+  await page.getByLabel('Password',{exact:true}).fill('demo123');
+  await page.getByRole('button',{name:'Show password'}).click();
+  assert.equal(await page.getByLabel('Password',{exact:true}).getAttribute('type'),'text');
+  await page.getByRole('button',{name:'Hide password'}).click();
+  assert.equal(await page.getByLabel('Password',{exact:true}).getAttribute('type'),'password');
   await page.getByRole('button',{name:'Sign in'}).click();
   await page.getByRole('columnheader',{name:/Monday/}).waitFor();
   if(process.env.DEMO_SCREENSHOT) await page.screenshot({path:process.env.DEMO_SCREENSHOT});
@@ -75,7 +79,7 @@ test('dashboard navigation, filters, hours and editing survive reload',async()=>
   assert.match((await page.locator('.week-label strong').innerText()),/January 12/);
   await page.getByRole('button',{name:'Sign out'}).click();
   await page.getByLabel('Username').fill('maya');
-  await page.getByLabel('Password').fill('demo123');
+  await page.getByLabel('Password',{exact:true}).fill('demo123');
   await page.getByRole('button',{name:'Sign in'}).click();
   await page.getByRole('heading',{name:'My schedule'}).waitFor();
   assert.equal(await page.getByRole('button',{name:/Add session$/}).count(),0);

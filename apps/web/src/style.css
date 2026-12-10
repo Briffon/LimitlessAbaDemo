@@ -459,3 +459,13 @@ footer{margin:14px;color:var(--muted)}
 }
 
 .login-card form select{width:100%;height:42px;border:1px solid var(--line);border-radius:7px;background:var(--input);color:var(--text);padding:0 10px;font:inherit;font-size:13px}.account-hint{margin:0;color:var(--muted);font-size:12px}
+
+.weekly-rbt-summary{gap:20px;align-items:center}
+.weekly-person,.weekly-total{display:flex;flex-direction:column;gap:3px}
+.weekly-person>span,.weekly-total>span{font-size:10px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);font-weight:700}
+.weekly-person strong{font-size:13px}
+.weekly-person small,.weekly-total small{font-size:10px;color:var(--muted);line-height:1.35}
+.weekly-total{margin-left:auto}
+.weekly-total strong{font-size:16px;color:var(--text)}
+.weekly-rbt-summary>button{white-space:nowrap}
+@media(max-width:760px){.weekly-rbt-summary{display:grid;grid-template-columns:1fr auto;gap:10px;padding:12px 15px}.weekly-rbt-summary .weekly-total{margin:0;text-align:right}.weekly-rbt-summary>button{grid-column:1/-1;text-align:left;padding:0}.weekly-total small{max-width:180px}}

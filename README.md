@@ -24,8 +24,8 @@ Then visit http://127.0.0.1:15173 on Windows. Press Ctrl+C in each terminal to s
 
 ## Using the dashboard
 
-- Move between weeks with the arrows, or use **Today**. The spreadsheet displays Monday through Saturday and supports multiple sessions per client and day.
-- The master tab shows the read-only recurring template, including Saturday A and B. The first visit to a week creates dated sessions from that template; A and B alternate based on a fixed reference week. Changes made in a week affect only that dated occurrence, not the master or other weeks.
+- Sign in as admin or an employee using the demo accounts below. Move between weeks with the arrows, use **Today**, or pick a date. The spreadsheet displays Monday through Saturday and supports multiple sessions per client and day.
+- The first visit to a week creates fictional dated sessions from a recurring sample, including alternating Saturdays. The template is not shown in navigation. Changes in a week affect only that dated occurrence.
 - Use the filters to narrow the display; they never change saved sessions. Choose an RBT to see their hours for the entire selected week, independent of other filters. Canceled sessions do not count toward hours.
 - Use **Add session**, the plus in a client/day cell, or select a session to edit it. Save times, assignments, status and other details, or remove the occurrence. Conflicting non-canceled sessions for the same RBT are rejected. Unassigned and coverage-needed sessions are highlighted.
 - The local demo database is `demo.sqlite` in the project root and is ignored by Git. Existing legacy sample data is preserved in its original table; the date-aware schedule uses separate tables. No real data should be imported.
@@ -43,6 +43,10 @@ npm audit
 
 Browser tests use an isolated in-memory database. See [PROGRESS.md](PROGRESS.md) for the milestone checklist.
 
+## Demo sign-in
+
+Use password `demo123` for the fictional accounts `admin`, `maya`, `jordan`, `avery`, `elena`, and `sam`. Admin can manage sessions; employees see only their assigned RBT or BCBA sessions. Access checks run on the server. Sessions are held in server memory and expire on server restart. These shared demo credentials are public and do not provide production security.
+
 ## Safety and scope
 
-This demo has no login or role enforcement. The management editor is available to anyone who can access the local app; keep it on localhost. Do not expose it publicly or connect a real tenant. Microsoft Teams, AI, Excel, request approvals, and production authentication are outside this milestone. The scheduling logic is separated from the HTTP server for future integration. No Excel import is enabled.
+This demo uses deliberately public demo credentials and is not suitable for real information; keep it on localhost. Do not expose it publicly or connect a real tenant. Microsoft Teams, AI, Excel, request approvals, and production authentication are outside this milestone. The scheduling logic is separated from the HTTP server for future integration. No Excel import is enabled.

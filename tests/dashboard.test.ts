@@ -16,6 +16,9 @@ test('dashboard navigation, filters, hours and editing survive reload',async()=>
  try{
   const page=await browser.newPage({viewport:{width:1440,height:900}});
   await page.goto('http://127.0.0.1:'+address.port);
+  await page.getByLabel('Username').fill('admin');
+  await page.getByLabel('Password').fill('demo123');
+  await page.getByRole('button',{name:'Sign in'}).click();
   await page.getByRole('columnheader',{name:/Monday/}).waitFor();
   if(process.env.DEMO_SCREENSHOT) await page.screenshot({path:process.env.DEMO_SCREENSHOT});
   const original=await page.locator('.week-label strong').textContent();
@@ -25,8 +28,8 @@ test('dashboard navigation, filters, hours and editing survive reload',async()=>
   await page.getByLabel('RBT',{exact:true}).selectOption({label:'Maya Chen'});
   await page.getByText(/Individual schedule/).waitFor();
   const localToday=await page.evaluate(()=>{const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')});
-  const scheduleUrl='http://127.0.0.1:'+apiAddress.port+'/api/sessions?week='+localToday;
-  const currentWeek=(await (await fetch(scheduleUrl)).json()) as {sessions:{rbt:string|null;status:string;start:string;end:string}[]};
+  const scheduleUrl='/api/sessions?week='+localToday;
+  const currentWeek=(await page.evaluate(async url=>(await fetch(url)).json(),scheduleUrl)) as {sessions:{rbt:string|null;status:string;start:string;end:string}[]};
   const minutes=(s:string)=>Number(s.slice(0,2))*60+Number(s.slice(3));
   const expected=currentWeek.sessions.filter(s=>s.rbt==='Maya Chen'&&s.status!=='canceled').reduce((n,s)=>n+(minutes(s.end)-minutes(s.start))/60,0);
   assert.match((await page.locator('.hours-strip').innerText()),new RegExp(expected+' hours'));
@@ -37,7 +40,7 @@ test('dashboard navigation, filters, hours and editing survive reload',async()=>
   assert.ok(await page.locator('.session.is-coverage').count()>0);
   assert.equal(await page.locator('.session.is-scheduled').count(),0);
   await page.getByRole('button',{name:'Clear filters'}).first().click();
-  assert.deepEqual((await (await fetch(scheduleUrl)).json()).sessions,currentWeek.sessions);
+  assert.deepEqual((await page.evaluate(async url=>(await fetch(url)).json(),scheduleUrl)).sessions,currentWeek.sessions);
   await page.getByRole('button',{name:/Add session$/}).click();
   const dialog=page.getByRole('dialog');
   await dialog.getByLabel('Client',{exact:true}).fill('Fictional Test');
@@ -68,12 +71,20 @@ test('dashboard navigation, filters, hours and editing survive reload',async()=>
   assert.equal(await dialog.getByLabel('Status').inputValue(),'canceled');
   page.once('dialog',d=>d.accept());await dialog.getByRole('button',{name:'Remove session'}).click();
   await page.getByRole('rowheader',{name:/Fictional Test/}).waitFor({state:'detached'});
-  await page.getByRole('button',{name:'Master schedule'}).click();
-  assert.ok((await page.getByText(/Saturday A/).count())>0);assert.ok((await page.getByText(/Saturday B/).count())>0);
+  await page.getByLabel('Go to date').fill('2026-01-14');
+  assert.match((await page.locator('.week-label strong').innerText()),/January 12/);
+  await page.getByRole('button',{name:'Sign out'}).click();
+  await page.getByLabel('Username').fill('maya');
+  await page.getByLabel('Password').fill('demo123');
+  await page.getByRole('button',{name:'Sign in'}).click();
+  await page.getByRole('heading',{name:'My schedule'}).waitFor();
+  assert.equal(await page.getByRole('button',{name:/Add session$/}).count(),0);
+  assert.ok((await page.locator('.session').count())>0);
+  assert.equal(await page.locator('.session:not(:disabled)').count(),0);
   await page.getByRole('button',{name:'Switch to dark mode'}).click();
   assert.equal(await page.locator('html').getAttribute('data-theme'),'dark');
   await page.setViewportSize({width:390,height:844});
-  assert.equal(await page.getByRole('heading',{name:'Weekly schedule'}).count(),1);
+  assert.equal(await page.getByRole('heading',{name:'My schedule'}).count(),1);
   assert.ok(await page.locator('.grid-scroll').evaluate(el=>el.scrollWidth>el.clientWidth));
  }finally{await browser.close();await vite.close();await new Promise<void>(r=>api.close(()=>r()));db.close()}
 });

@@ -10,3 +10,9 @@
 - [x] Connect the private GitHub repository and push local commits.
 
 Teams, AI, Excel, requests, production authentication and deployment are deliberately outside this milestone.
+
+## Follow-up: demo roles and week selection
+
+- [x] Demo admin and employee sign-in with server-side role checks.
+- [x] Employee-specific schedules; date picker and week navigation.
+- [x] Hide the master schedule view while retaining fictional recurring samples.

@@ -47,13 +47,23 @@ test('HTTP API supports creation, update, listing and removal',async()=>{
  const address=server.address();if(!address||typeof address==='string')throw Error('missing port');
  const base='http://127.0.0.1:'+address.port;
  try{
+  let login=await fetch(base+'/api/login',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({username:'maya',password:'demo123'})});
+  const employeeCookie=login.headers.get('set-cookie')!.split(';')[0];
+  let restricted=await fetch(base+'/api/sessions?week=2026-01-05',{headers:{cookie:employeeCookie}});
+  const personal=await restricted.json() as {sessions:{rbt:string}[]};
+  assert.ok(personal.sessions.length>0);assert.ok(personal.sessions.every(x=>x.rbt==='Maya Chen'));
+  restricted=await fetch(base+'/api/sessions',{method:'POST',headers:{'content-type':'application/json',cookie:employeeCookie},body:'{}'});assert.equal(restricted.status,403);
+  assert.equal((await fetch(base+'/api/master',{headers:{cookie:employeeCookie}})).status,403);
+  assert.equal((await fetch(base+'/api/sessions')).status,401);
+  login=await fetch(base+'/api/login',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({username:'admin',password:'demo123'})});
+  const cookie=login.headers.get('set-cookie')!.split(';')[0];
   const body={date:'2026-01-06',start:'16:00',end:'17:00',rbt:null,bcba:'Dr. Demo',client:'Demo Client',location:'North Clinic',status:'coverage'};
-  let res=await fetch(base+'/api/sessions',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)});assert.equal(res.status,201);
+  let res=await fetch(base+'/api/sessions',{method:'POST',headers:{'content-type':'application/json',cookie},body:JSON.stringify(body)});assert.equal(res.status,201);
   const created=await res.json() as {id:number};
-  res=await fetch(base+'/api/sessions/'+created.id,{method:'PUT',headers:{'content-type':'application/json'},body:JSON.stringify({...body,status:'canceled'})});assert.equal(res.status,200);
-  res=await fetch(base+'/api/sessions?week=2026-01-06');const result=await res.json() as {week:string;sessions:{id:number;status:string}[]};
+  res=await fetch(base+'/api/sessions/'+created.id,{method:'PUT',headers:{'content-type':'application/json',cookie},body:JSON.stringify({...body,status:'canceled'})});assert.equal(res.status,200);
+  res=await fetch(base+'/api/sessions?week=2026-01-06',{headers:{cookie}});const result=await res.json() as {week:string;sessions:{id:number;status:string}[]};
   assert.equal(result.week,'2026-01-05');assert.equal(result.sessions.find(s=>s.id===created.id)?.status,'canceled');
-  res=await fetch(base+'/api/sessions/'+created.id,{method:'DELETE'});assert.equal(res.status,204);
-  res=await fetch(base+'/api/sessions/'+created.id,{method:'DELETE'});assert.equal(res.status,404);
+  res=await fetch(base+'/api/sessions/'+created.id,{method:'DELETE',headers:{cookie}});assert.equal(res.status,204);
+  res=await fetch(base+'/api/sessions/'+created.id,{method:'DELETE',headers:{cookie}});assert.equal(res.status,404);
  }finally{await new Promise<void>(resolve=>server.close(()=>resolve()));db.close()}
 });

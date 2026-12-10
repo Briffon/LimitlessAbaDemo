@@ -1,4 +1,5 @@
 import { DatabaseSync } from 'node:sqlite';
+import {addFictionalSchedule} from './demo-data.ts';
 
 export type SessionInput = { date:string; start:string; end:string; rbt:string|null; bcba:string; client:string; location:string; status:'scheduled'|'coverage'|'canceled' };
 export type Session = SessionInput & { id:number; templateId:number|null };
@@ -48,6 +49,7 @@ export function createScheduleStore(db:DatabaseSync) {
   const stmt=db.prepare('INSERT INTO master_sessions(weekday,start,end,rbt,bcba,client,location,recurrence) VALUES(?,?,?,?,?,?,?,?)');
   for(const row of seed) stmt.run(...row);
  }
+ addFictionalSchedule(db);
  function master(){return db.prepare('SELECT id,weekday,start,end,rbt,bcba,client,location,recurrence FROM master_sessions ORDER BY weekday,start,id').all() as unknown as Array<{id:number;weekday:number;start:string;end:string;rbt:string|null;bcba:string;client:string;location:string;recurrence:string}>}
  function ensureWeek(input:string) {
   const week=mondayOf(input);

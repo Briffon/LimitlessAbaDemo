@@ -13,9 +13,9 @@ test('date navigation, recurring master, and alternating Saturdays',()=>{
  assert.equal(mondayOf('2026-01-12'),'2026-01-12');
  assert.throws(()=>mondayOf('2026-02-30'));
  const a=store.list('2026-01-05'), b=store.list('2026-01-12');
- assert.equal(a.filter(x=>x.date==='2026-01-10').length,1);
- assert.equal(b.filter(x=>x.date==='2026-01-17').length,1);
- assert.notEqual(a.find(x=>x.date==='2026-01-10')?.client,b.find(x=>x.date==='2026-01-17')?.client);
+ assert.ok(a.some(x=>x.date==='2026-01-10'&&x.client==='Noah K.'));
+ assert.ok(b.some(x=>x.date==='2026-01-17'&&x.client==='Sofia R.'));
+ assert.ok(a.filter(x=>x.date==='2026-01-10').length>1);
  assert.equal(a.filter(x=>x.date==='2026-01-05'&&x.client==='Oliver W.').length,2);
  assert.equal(duration('09:15','12:45'),3.5);
  db.close();
@@ -66,4 +66,46 @@ test('HTTP API supports creation, update, listing and removal',async()=>{
   res=await fetch(base+'/api/sessions/'+created.id,{method:'DELETE',headers:{cookie}});assert.equal(res.status,204);
   res=await fetch(base+'/api/sessions/'+created.id,{method:'DELETE',headers:{cookie}});assert.equal(res.status,404);
  }finally{await new Promise<void>(resolve=>server.close(()=>resolve()));db.close()}
+});
+
+test('fictional volume seed is idempotent and preserves edited or deleted occurrences',()=>{
+ const db=new DatabaseSync(':memory:');
+ let store=createScheduleStore(db),week=store.list('2026-01-05');
+ assert.equal(new Set(week.map(x=>x.client)).size,52);
+ assert.equal(new Set(week.map(x=>x.rbt).filter(Boolean)).size,38);
+ const added=week.find(x=>x.client==='Alba A.')!;
+ assert.ok(added);assert.ok(store.remove(added.id));
+ const existing=week.find(x=>x.client==='Oliver W.'&&x.date==='2026-01-05')!;
+ store.save({...existing,status:'canceled'},existing.id);
+ store=createScheduleStore(db);week=store.list('2026-01-05');
+ assert.equal(week.find(x=>x.id===added.id),undefined);
+ assert.equal(week.find(x=>x.id===existing.id)?.status,'canceled');
+ assert.equal(new Set(store.list('2026-01-12').map(x=>x.client)).size,52);
+ db.close();
+});
+
+test('fictional weekday clients have multiple shifts without employee overlaps',()=>{
+ const db=new DatabaseSync(':memory:'),store=createScheduleStore(db),week=store.list('2026-01-05');
+ const groups=new Map<string,typeof week>();
+ for(const session of week.filter(s=>s.date<'2026-01-10'&&!['Oliver W.','Lily M.','Noah K.','Sofia R.'].includes(s.client))){
+  const key=session.date+'|'+session.client;groups.set(key,[...(groups.get(key)||[]),session]);
+ }
+ assert.ok(groups.size>180);
+ let triples=0,singles=0,multiples=0,consecutive=0;
+ for(const group of groups.values()){
+  assert.ok(group.length>=1&&group.length<=3);
+  if(group.length===1){singles++;assert.ok(group[0].start>='11:30')}else multiples++;
+  if(group.length===3)triples++;
+  const assigned=group.map(s=>s.rbt).filter(Boolean);
+  assert.equal(new Set(assigned).size,assigned.length);
+  group.sort((a,b)=>a.start.localeCompare(b.start));
+  for(let i=1;i<group.length;i++){assert.ok(group[i-1].end<=group[i].start);if(group[i-1].end===group[i].start)consecutive++}
+ }
+ assert.ok(triples>0);assert.ok(singles>0);assert.ok(multiples>singles*2);assert.ok(consecutive>multiples/2);
+ const assigned=week.filter(s=>s.rbt&&s.status!=='canceled');
+ for(let i=0;i<assigned.length;i++)for(let j=i+1;j<assigned.length;j++){
+  const a=assigned[i],b=assigned[j];
+  if(a.date===b.date&&a.rbt===b.rbt)assert.ok(a.end<=b.start||b.end<=a.start);
+ }
+ db.close();
 });

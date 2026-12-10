@@ -10,6 +10,8 @@ Node 24 is installed as a project-local dependency. From a terminal:
 ssh spirit
 cd /home/source/limitless-ai-demo
 npm install --legacy-peer-deps
+# On the configured Dell, stop the managed API before starting both dev servers.
+systemctl --user stop limitless-ai-demo-api.service
 export PATH="$PWD/node_modules/node/bin:$PATH"
 npm run dev
 ```
@@ -20,15 +22,15 @@ Open http://127.0.0.1:5173 in a browser on the Dell. The frontend and API listen
 ssh -N -L 15173:127.0.0.1:5173 spirit
 ```
 
-Then visit http://127.0.0.1:15173 on Windows. Press Ctrl+C in each terminal to stop its process.
+Then visit http://127.0.0.1:15173 on Windows. Press Ctrl+C in each terminal to stop its process. On the configured Dell, restart the managed API afterward with `systemctl --user start limitless-ai-demo-api.service`. The configured Dell also runs `limitless-ai-demo-web.service` for the private Tailscale preview. Both user services restart failed processes while the user service manager is running; they are not guaranteed to start after a reboot without user linger or a login. Check them with `systemctl --user status limitless-ai-demo-api.service limitless-ai-demo-web.service`.
 
 ## Using the dashboard
 
-- Sign in as admin or an employee using the demo accounts below. Move between weeks with the arrows, use **Today**, or pick a date. The schedule opens to the current day. Use the Day/Week switch to choose a view; the weekly grid lists clients and BCBAs on the left, with days across the top. Swipe across the weekly grid on smaller screens. Open Calendar & filters to choose a date or narrow the schedule. Multiple sessions per client and day are supported.
+- Sign in as admin or an employee using the demo accounts below. Move between weeks with the arrows, use **Today**, or pick a date. The schedule opens to the current day. Use the Day/Week switch to choose a view; the weekly grid lists clients and BCBAs on the left, with days across the top. Swipe across the weekly grid on smaller screens. Open Calendar to choose a date; the filters are always visible below the view controls. Multiple sessions per client and day are supported.
 - The first visit to a week creates fictional dated sessions from a recurring sample, including alternating Saturdays. The template is not shown in navigation. Changes in a week affect only that dated occurrence.
 - Use the filters to narrow the display; they never change saved sessions. Choose an RBT to see their hours for the entire selected week, independent of other filters. Canceled sessions do not count toward hours.
 - Use **Add session**, the plus in a client/day cell, or select a session to edit it. Save times, assignments, status and other details, or remove the occurrence. Conflicting non-canceled sessions for the same RBT are rejected. Unassigned and coverage-needed sessions are highlighted.
-- The local demo database is `demo.sqlite` in the project root and is ignored by Git. Existing legacy sample data is preserved in its original table; the date-aware schedule uses separate tables. No real data should be imported.
+- The fictional seed is scaled to about 52 clients and 38 RBTs. Most fictional weekday client visits contain two or three RBT shifts, with some afternoon-only visits. Extra demo sessions are added once without replacing existing edits. The local demo database is `demo.sqlite` in the project root and is ignored by Git. Existing legacy sample data is preserved in its original table; the date-aware schedule uses separate tables. No real data should be imported.
 
 ## Verification
 

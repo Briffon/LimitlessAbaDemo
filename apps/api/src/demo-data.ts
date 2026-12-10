@@ -7,6 +7,8 @@ const clientFirst='Alba Azura Bay Belen Casper Cleo Cora Cosmo Della Eden Etta F
 const clinicians=['Dr. Elena Rivera','Dr. Sam Patel','Dr. Vesper Stone','Dr. Greer Vale','Dr. Xanthe Hall'];
 const staff=staffFirst.map((first,i)=>first+' '+staffLast[i]);
 const shiftStaff=[...staff,'Thora Easton','Vesper Reed','Whitaker Moss','Xanthe Wilder','Yarrow Frost','Zephyr Wells'];
+export const fictionalRbtNames=[...shiftStaff,'Maya Chen','Jordan Ellis','Avery Brooks'];
+export const fictionalBcbaNames=clinicians;
 type Template={weekday:number;start:string;end:string;rbt:string|null;bcba:string;client:string;location:string;recurrence:'weekly'|'alternate_a'|'alternate_b';dependsOn?:{start:string;end:string}};
 const addDays=(value:string,days:number)=>{const d=new Date(value+'T00:00:00Z');d.setUTCDate(d.getUTCDate()+days);return d.toISOString().slice(0,10)};
 function makeTemplates():Template[]{
@@ -66,6 +68,20 @@ function makeFollowUps(base:Template[]):Template[]{
  return result;
 }
 
+// Give the original selectable demo employees shifts with the expanded fictional clients.
+function makeLegacyTeamShifts(db:DatabaseSync,base:Template[]):Template[]{
+ const result:Template[]=[],legacy=['Maya Chen','Jordan Ellis','Avery Brooks'];
+ const existing=db.prepare("SELECT start,end FROM master_sessions WHERE weekday=? AND rbt=? AND recurrence='weekly'");
+ for(let day=0;day<5;day++){
+  const free=legacy.filter(name=>!(existing.all(day,name) as {start:string;end:string}[]).some(x=>x.start<(day%2?'12:00':'11:30')&&x.end>(day%2?'09:00':'08:30')));
+  const afternoon=base.filter(row=>row.weekday===day&&row.start>='11:30'&&clientFirst.indexOf(row.client.split(' ')[0])%3===0);
+  for(let i=0;i<Math.min(free.length,afternoon.length);i++){
+   const row=afternoon[i];result.push({...row,start:day%2?'09:00':'08:30',end:row.start,rbt:free[i],dependsOn:{start:row.start,end:row.end}});
+  }
+ }
+ return result;
+}
+
 // Each migration is append-only and transactional; existing edits and deletions remain intact.
 export function addFictionalSchedule(db:DatabaseSync){
  db.exec('CREATE TABLE IF NOT EXISTS demo_seed_migrations(version TEXT PRIMARY KEY)');
@@ -100,4 +116,5 @@ export function addFictionalSchedule(db:DatabaseSync){
  const base=makeTemplates();
  apply('fictional-volume-v1',base);
  apply('fictional-shifts-v2',makeFollowUps(base));
+ apply('fictional-legacy-team-v3',makeLegacyTeamShifts(db,base));
 }

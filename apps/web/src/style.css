@@ -457,3 +457,5 @@ footer{margin:14px;color:var(--muted)}
  .view-day .client-grid .client-header{width:115px;min-width:115px}
  .client-grid .client-name{padding:9px 7px}
 }
+
+.login-card form select{width:100%;height:42px;border:1px solid var(--line);border-radius:7px;background:var(--input);color:var(--text);padding:0 10px;font:inherit;font-size:13px}.account-hint{margin:0;color:var(--muted);font-size:12px}

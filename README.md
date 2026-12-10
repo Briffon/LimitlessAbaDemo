@@ -47,7 +47,7 @@ Browser tests use an isolated in-memory database. See [PROGRESS.md](PROGRESS.md)
 
 ## Demo sign-in
 
-Use password `demo123` for the fictional accounts `admin`, `maya`, `jordan`, `avery`, `elena`, and `sam`. Admin can manage sessions; employees see only their assigned RBT or BCBA sessions. Access checks run on the server. Sessions are held in server memory and expire on server restart. These shared demo credentials are public and do not provide production security.
+Use the sign-in screen’s account selector to choose any fictional RBT or BCBA. Every listed account uses password `demo123`; `admin`, `maya`, `jordan`, `avery`, `elena`, and `sam` remain available, and new accounts use the usernames shown in the selector (for example, `arden.vale`). Admin can manage sessions; employees see only their assigned RBT or BCBA sessions. Access checks run on the server. Sessions are held in server memory and expire on server restart. These shared demo credentials are public and do not provide production security.
 
 ## Safety and scope
 

@@ -2,21 +2,32 @@ import express from 'express';
 import {randomBytes} from 'node:crypto';
 import {createScheduleStore, mondayOf} from './schedule.ts';
 import {DatabaseSync} from 'node:sqlite';
+import {fictionalRbtNames,fictionalBcbaNames} from './demo-data.ts';
 
-type User={username:string;name:string;role:'admin'|'employee'};
+type User={username:string;name:string;role:'admin'|'employee';discipline?:'RBT'|'BCBA'};
 const users:User[]=[
  {username:'admin',name:'Demo Manager',role:'admin'},
- {username:'maya',name:'Maya Chen',role:'employee'},
- {username:'jordan',name:'Jordan Ellis',role:'employee'},
- {username:'avery',name:'Avery Brooks',role:'employee'},
- {username:'elena',name:'Dr. Elena Rivera',role:'employee'},
- {username:'sam',name:'Dr. Sam Patel',role:'employee'}
+ {username:'maya',name:'Maya Chen',role:'employee',discipline:'RBT'},
+ {username:'jordan',name:'Jordan Ellis',role:'employee',discipline:'RBT'},
+ {username:'avery',name:'Avery Brooks',role:'employee',discipline:'RBT'},
+ {username:'elena',name:'Dr. Elena Rivera',role:'employee',discipline:'BCBA'},
+ {username:'sam',name:'Dr. Sam Patel',role:'employee',discipline:'BCBA'}
+
 ];
+for(const [names,discipline] of [[fictionalRbtNames,'RBT'],[fictionalBcbaNames,'BCBA']] as const){
+ for(const name of names){
+  if(users.some(user=>user.name===name))continue;
+  const username=name.replace(/^Dr\.\s*/,'').toLowerCase().trim().replace(/\s+/g,'.');
+  if(users.some(user=>user.username===username))throw Error('Duplicate fictional demo username');
+  users.push({username,name,role:'employee',discipline});
+ }
+}
 export function createApp(db:DatabaseSync) {
  const store=createScheduleStore(db), app=express(), sessions=new Map<string,User>();
  app.use(express.json({limit:'32kb'}));
  const current=(cookie:string|undefined)=>{const token=cookie?.split(';').map(x=>x.trim()).find(x=>x.startsWith('demo_session='))?.slice(13);return token?sessions.get(token):undefined};
  app.get('/api/health',(_req,res)=>res.json({ok:true,mode:'local-demo'}));
+ app.get('/api/demo-accounts',(_req,res)=>res.json(users));
  app.post('/api/login',(req,res)=>{
   const user=users.find(x=>x.username===String(req.body?.username||'').toLowerCase().trim());
   if(!user||req.body?.password!=='demo123')return res.status(401).json({error:'Incorrect demo username or password.'});

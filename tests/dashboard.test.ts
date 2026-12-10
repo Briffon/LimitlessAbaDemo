@@ -15,6 +15,8 @@ test('day and week views, drawer, role access, and editing',async()=>{
  try{
   const page=await browser.newPage({viewport:{width:390,height:844}});
   await page.goto('http://127.0.0.1:'+ui.port);
+  await page.getByLabel('Choose a demo account').waitFor();
+  if(process.env.DEMO_SCREENSHOT)await page.screenshot({path:process.env.DEMO_SCREENSHOT+'.login.png'});
   await page.getByLabel('Username').fill('admin');
   await page.getByLabel('Password',{exact:true}).fill('demo123');
   await page.getByRole('button',{name:'Sign in'}).click();
@@ -103,6 +105,21 @@ test('day and week views, drawer, role access, and editing',async()=>{
   assert.match(await page.locator('.client-day-heading').innerText(),new RegExp(todayText));
   await page.getByRole('button',{name:'Week',exact:true}).click();
   assert.equal(await page.locator('.client-day-heading').count(),6);
+  await page.getByRole('button',{name:'Sign out'}).click();
+  const accountChooser=page.getByLabel('Choose a demo account');
+  await accountChooser.waitFor();
+  await accountChooser.selectOption('arden.vale');
+  assert.equal(await page.getByLabel('Username').inputValue(),'arden.vale');
+  await page.getByLabel('Password',{exact:true}).fill('demo123');
+  await page.getByRole('button',{name:'Sign in'}).click();
+  await page.getByRole('heading',{name:'My schedule'}).waitFor();
+  await page.getByRole('button',{name:'Calendar'}).click();
+  await page.getByLabel('Go to date').fill('2026-01-05');
+  await page.getByRole('button',{name:'Close calendar'}).click();
+  await page.getByRole('button',{name:'Week',exact:true}).click();
+  assert.match(await page.locator('.hours-strip').innerText(),/Arden Vale/);
+  await page.locator('.client-session').first().waitFor({state:'attached'});
+  assert.ok(await page.locator('.client-session').count()>0);
   await page.setViewportSize({width:800,height:1000});
   assert.equal(await page.getByRole('dialog',{name:'Calendar'}).count(),0);
   if(process.env.DEMO_SCREENSHOT)await page.screenshot({path:process.env.DEMO_SCREENSHOT+'.tablet.png'});

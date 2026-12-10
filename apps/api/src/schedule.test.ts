@@ -25,6 +25,7 @@ test('edits persist, reject overlaps, and do not reappear after deletion',()=>{
  const dir=mkdtempSync(join(tmpdir(),'limitless-test-')), path=join(dir,'test.sqlite');
  let db=new DatabaseSync(path),store=createScheduleStore(db);
  const monday=store.list('2026-01-05'),existing=monday.find(x=>x.rbt==='Maya Chen')!;
+ const originalHours=monday.filter(x=>x.rbt==='Maya Chen'&&x.status!=='canceled').reduce((sum,x)=>sum+duration(x.start,x.end),0);
  const session={date:existing.date,start:'09:30',end:'10:30',rbt:existing.rbt,bcba:'Dr. Test',client:'Test Client',location:'Test Clinic',status:'scheduled' as const};
  assert.throws(()=>store.save(session),/overlapping/);
  const saved=store.save({...session,start:'16:00',end:'17:30'});
@@ -36,7 +37,7 @@ test('edits persist, reject overlaps, and do not reappear after deletion',()=>{
  const after=store.list('2026-01-05');
  assert.equal(after.find(x=>x.id===saved.id)?.status,'coverage');
  assert.equal(after.find(x=>x.id===existing.id),undefined);
- assert.equal(after.filter(x=>x.rbt==='Maya Chen'&&x.status!=='canceled').reduce((sum,x)=>sum+duration(x.start,x.end),0),9);
+ assert.equal(after.filter(x=>x.rbt==='Maya Chen'&&x.status!=='canceled').reduce((sum,x)=>sum+duration(x.start,x.end),0),originalHours-duration(existing.start,existing.end)+1);
  db.close();rmSync(dir,{recursive:true,force:true});
 });
 

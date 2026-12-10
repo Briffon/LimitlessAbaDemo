@@ -24,7 +24,7 @@ Then visit http://127.0.0.1:15173 on Windows. Press Ctrl+C in each terminal to s
 
 ## Using the dashboard
 
-- Sign in as admin or an employee using the demo accounts below. Move between weeks with the arrows, use **Today**, or pick a date. The weekly timeline displays Monday through Saturday and positions sessions by time. On phones, select a day in the day strip to view its time grid without horizontal scrolling. Multiple sessions per client and day are supported.
+- Sign in as admin or an employee using the demo accounts below. Move between weeks with the arrows, use **Today**, or pick a date. The weekly grid lists clients and BCBAs on the left, with days across the top. On phones, select a day in the day strip; on tablets, swipe across the grid to see the full week. Multiple sessions per client and day are supported.
 - The first visit to a week creates fictional dated sessions from a recurring sample, including alternating Saturdays. The template is not shown in navigation. Changes in a week affect only that dated occurrence.
 - Use the filters to narrow the display; they never change saved sessions. Choose an RBT to see their hours for the entire selected week, independent of other filters. Canceled sessions do not count toward hours.
 - Use **Add session**, the plus in a client/day cell, or select a session to edit it. Save times, assignments, status and other details, or remove the occurrence. Conflicting non-canceled sessions for the same RBT are rejected. Unassigned and coverage-needed sessions are highlighted.

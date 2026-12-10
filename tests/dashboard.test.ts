@@ -30,12 +30,17 @@ test('dashboard navigation, filters, hours and editing survive reload',async()=>
   assert.ok(positions.filter(p=>p.width.includes('50%')).length>=2,'overlapping sessions must share the day column');
   if(process.env.DEMO_SCREENSHOT) await page.screenshot({path:process.env.DEMO_SCREENSHOT});
   await page.setViewportSize({width:390,height:844});
-  assert.equal(await page.locator('.agenda').isVisible(),true);
+  assert.equal(await page.locator('.mobile-calendar').isVisible(),true);
   await page.getByRole('button',{name:/Filters/}).click();
   assert.equal(await page.getByLabel('RBT',{exact:true}).isVisible(),true);
   await page.getByRole('button',{name:/Filters/}).click();
+  await page.getByRole('group',{name:'Select a day'}).getByRole('button',{name:/^Mon /}).click();
+  assert.match(await page.locator('.mobile-day-title').innerText(),/Monday/);
+  await page.getByRole('group',{name:'Select a day'}).getByRole('button',{name:/^Tue /}).click();
+  assert.match(await page.locator('.mobile-day-title').innerText(),/Tuesday/);
+  await page.getByRole('group',{name:'Select a day'}).getByRole('button',{name:/^Mon /}).click();
   if(process.env.DEMO_SCREENSHOT) await page.screenshot({path:process.env.DEMO_SCREENSHOT+'.admin-mobile.png'});
-  await page.locator('.agenda .calendar-event').first().click();
+  await page.locator('.mobile-day-column .calendar-event').first().click();
   assert.equal(await page.getByRole('dialog').isVisible(),true);
   await page.getByRole('button',{name:'Close dialog'}).click();
   await page.getByRole('button',{name:'Add session on Monday'}).click();
@@ -124,8 +129,8 @@ test('dashboard navigation, filters, hours and editing survive reload',async()=>
   await page.setViewportSize({width:390,height:844});
   if(process.env.DEMO_SCREENSHOT) await page.screenshot({path:process.env.DEMO_SCREENSHOT+'.mobile.png'});
   assert.equal(await page.getByRole('heading',{name:'My schedule'}).count(),1);
-  assert.equal(await page.locator('.agenda').isVisible(),true);
+  assert.equal(await page.locator('.mobile-calendar').isVisible(),true);
   assert.equal(await page.locator('.calendar-scroll').isVisible(),false);
-  assert.ok(await page.locator('.agenda .calendar-event').count()>0);
+  assert.ok(await page.locator('.mobile-day-column .calendar-event').count()>0);
  }finally{await browser.close();await vite.close();await new Promise<void>(r=>api.close(()=>r()));db.close()}
 });

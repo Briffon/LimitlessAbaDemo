@@ -1,4 +1,4 @@
-import React from 'react';
+import React,{useState} from 'react';
 
 import {placeSessions,minutes} from './calendar-layout';
 import type {CalendarSession} from './calendar-layout';
@@ -15,11 +15,17 @@ export function WeekCalendar({days,sessions,canEdit,onEdit,onAdd,today}:{days:Ca
  const startHour=Math.max(0,Math.min(8,...sessions.map(s=>Math.floor(minutes(s.start)/60))));
  const endHour=Math.min(24,Math.max(18,...sessions.map(s=>Math.ceil(minutes(s.end)/60))));
  const hourHeight=80,totalHeight=(endHour-startHour)*hourHeight;
+ const [chosen,setChosen]=useState('');
+ const selected=days.find(d=>d.date===chosen)||days.find(d=>d.date===today)||days[0];
  return <>
  <div className="calendar-scroll"><div className="calendar-grid" style={{'--days':days.length} as React.CSSProperties}>
   <div className="calendar-header"><div className="timezone-label">TIME</div>{days.map(day=><div className={'calendar-day-heading '+(day.date===today?'is-today':'')} key={day.date}><span>{day.name.slice(0,3)}</span><strong>{fmt(day.date,{day:'numeric'})}</strong><small>{fmt(day.date,{month:'short'})}</small>{canEdit&&<button onClick={()=>onAdd(day.date)} aria-label={'Add session on '+day.name}>+</button>}</div>)}</div>
   <div className="calendar-body" style={{height:totalHeight}}><div className="time-axis">{Array.from({length:endHour-startHour},(_,i)=><div className="time-label" key={i} style={{top:i*hourHeight}}>{formatTime(String(startHour+i).padStart(2,'0')+':00')}</div>)}</div>{days.map(day=><div className="calendar-column" key={day.date} style={{backgroundSize:'100% '+hourHeight+'px'}}>{placeSessions(sessions.filter(s=>s.date===day.date)).map(({session,lane,lanes})=><SessionCard key={session.id} session={session} onEdit={onEdit} canEdit={canEdit} style={{top:(minutes(session.start)-startHour*60)/60*hourHeight,height:Math.max(8,(minutes(session.end)-minutes(session.start))/60*hourHeight-2),left:'calc('+lane*100/lanes+'% + 4px)',width:'calc('+100/lanes+'% - 8px)'}}/>)}</div>)}</div>
  </div></div>
- <div className="agenda" aria-label="Weekly agenda">{days.map(day=>{const items=sessions.filter(s=>s.date===day.date).sort((a,b)=>a.start.localeCompare(b.start));return <section className="agenda-day" key={day.date}><div className="agenda-date"><div><span>{day.name}</span><strong>{fmt(day.date,{month:'short',day:'numeric'})}</strong></div><div><small>{items.length} {items.length===1?'session':'sessions'}</small>{canEdit&&<button onClick={()=>onAdd(day.date)} aria-label={'Add session on '+day.name}>+</button>}</div></div>{items.length?<div className="agenda-events">{items.map(s=><SessionCard key={s.id} session={s} onEdit={onEdit} canEdit={canEdit}/>)}</div>:<div className="agenda-empty">No sessions scheduled</div>}</section>})}</div>
+ <div className="mobile-calendar" aria-label="Daily calendar">
+  <div className="mobile-day-strip" role="group" aria-label="Select a day">{days.map(day=><button key={day.date} className={selected?.date===day.date?'active':''} aria-pressed={selected?.date===day.date} onClick={()=>setChosen(day.date)}><span>{day.name.slice(0,3)}</span><strong>{fmt(day.date,{day:'numeric'})}</strong></button>)}</div>
+  {selected&&<><div className="mobile-day-title"><div><strong>{selected.name}, {fmt(selected.date,{month:'short',day:'numeric'})}</strong><small>{sessions.filter(s=>s.date===selected.date).length} sessions</small></div>{canEdit&&<button onClick={()=>onAdd(selected.date)} aria-label={'Add session on '+selected.name}>＋</button>}</div>
+  <div className="mobile-timeline" style={{height:totalHeight}}><div className="mobile-time-axis">{Array.from({length:endHour-startHour},(_,i)=><div className="time-label" key={i} style={{top:i*hourHeight}}>{formatTime(String(startHour+i).padStart(2,'0')+':00')}</div>)}</div><div className="mobile-day-column" style={{backgroundSize:'100% '+hourHeight+'px'}}>{placeSessions(sessions.filter(s=>s.date===selected.date)).map(({session,lane,lanes})=><SessionCard key={session.id} session={session} onEdit={onEdit} canEdit={canEdit} style={{top:(minutes(session.start)-startHour*60)/60*hourHeight,height:Math.max(8,(minutes(session.end)-minutes(session.start))/60*hourHeight-2),left:'calc('+lane*100/lanes+'% + 5px)',width:'calc('+100/lanes+'% - 10px)'}}/>)}</div></div></>}
+ </div>
  </>;
 }

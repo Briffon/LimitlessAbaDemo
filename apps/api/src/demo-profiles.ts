@@ -6,6 +6,7 @@ export function demoEmployees():CoverageEmployee[]{
  return users.filter(u=>u.discipline==='RBT').map((u,i)=>({name:u.name,qualifications:['RBT',...(i%3===0?['behavior-support']:[])],targetHours:partTime.has(u.name)?24:36,maxHours:partTime.has(u.name)?30:45,availableDays:[1,2,3,4,5,6],start:'00:00',end:'23:59'}));
 }
 export function demoClient(name:string):CoverageClient{
+ if(name==='Intake: No Coverage')return {name,requiredQualifications:['RBT','specialized-intensive'],excludedEmployees:[]};
  if(name==='Intake: River F.')return {name,requiredQualifications:['RBT','behavior-support'],excludedEmployees:['Maya Chen']};
  return {name,requiredQualifications:['RBT'],excludedEmployees:[]};
 }

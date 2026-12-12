@@ -29,7 +29,7 @@ const ready=(async()=>{
  if(!saved){const date=localDate();seedRestrictionExamples(database,date);seedAvailabilityDistribution(database,date)}
  function persist(){const bytes=db.export();let binary='';for(let i=0;i<bytes.length;i+=0x8000)binary+=String.fromCharCode(...bytes.subarray(i,i+0x8000));localStorage.setItem(DB_KEY,btoa(binary))}
  persist();
- return {store,coverage,persist,reset:()=>{const fresh=new SQL.Database();try{resetDemo(database,adapt(fresh),localDate())}finally{fresh.close()}}};
+ return {store,coverage,persist,reset:(scenario?:'saturday'|'exception')=>{const fresh=new SQL.Database();try{resetDemo(database,adapt(fresh),localDate(),scenario)}finally{fresh.close()}}};
 })();
 function current(){return users.find(u=>u.username===sessionStorage.getItem(USER_KEY))}
 function requireUser(){const u=current();if(!u)throw Error('Sign in required.');return u}
@@ -48,7 +48,7 @@ export async function staticApi(url:string,options?:RequestInit):Promise<any>{
   if(path==='/api/logout'&&method==='POST'){sessionStorage.removeItem(USER_KEY);return null}
   if(path==='/api/me')return requireUser();
   const user=requireUser();
-  if(path==='/api/demo/reset'&&method==='POST'){admin();reset();return {ok:true}}
+  if(path==='/api/demo/reset'&&method==='POST'){admin();reset(body.scenario==='saturday'?'saturday':body.scenario==='exception'?'exception':undefined);return {ok:true}}
   const recommendation=path.match(/^\/api\/coverage\/recommendations\/(\d+)$/), undo=path.match(/^\/api\/coverage\/history\/(\d+)\/undo$/);
   if(recommendation){admin();return coverage.recommendations(Number(recommendation[1]))}
   if(path==='/api/coverage/split/preview'&&method==='POST'){admin();return coverage.split(body,false)}

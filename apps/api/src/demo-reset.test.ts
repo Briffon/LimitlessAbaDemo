@@ -3,9 +3,19 @@ import assert from 'node:assert/strict';
 import {DatabaseSync} from 'node:sqlite';
 import {createScheduleStore} from './schedule.ts';
 import {createCoverageService} from './coverage-service.ts';
+import {createCoverageService as service} from './coverage-service.ts';
 import {resetDemo} from './demo-reset.ts';
 test('reset restores a reproducible five-week fictional baseline and preserves unrelated tables',()=>{
  const target=new DatabaseSync(':memory:'),fresh=new DatabaseSync(':memory:'),store=createScheduleStore(target);createCoverageService(target,store);target.exec('CREATE TABLE legacy(value TEXT); INSERT INTO legacy VALUES (\'preserved\')');
  resetDemo(target,fresh,'2026-12-07');const original=store.list('2026-12-07');assert.equal((target.prepare('SELECT COUNT(*) n FROM schedule_weeks').get() as {n:number}).n,5);assert.equal((target.prepare("SELECT COUNT(*) n FROM schedule_sessions WHERE client='Intake: River F.' AND rbt IS NULL").get() as {n:number}).n,10);assert.equal((target.prepare('SELECT value FROM legacy').get() as {value:string}).value,'preserved');
  const s=original[0];store.save({...s,status:'canceled'},s.id);const fresh2=new DatabaseSync(':memory:');resetDemo(target,fresh2,'2026-12-07');assert.deepEqual(store.list('2026-12-07'),original);assert.equal((target.prepare('SELECT value FROM legacy').get() as {value:string}).value,'preserved');target.close();fresh.close();fresh2.close();
+});
+
+test('Saturday shortage has no morning candidates and can be rescheduled later',()=>{
+ const target=new DatabaseSync(':memory:'),fresh=new DatabaseSync(':memory:'),store=createScheduleStore(target),coverage=service(target,store);resetDemo(target,fresh,'2026-12-07','saturday');const session=store.list('2026-12-07').find(s=>s.client==='Saturday: Shortage')!;assert.equal(coverage.recommendations(session.id).candidates.filter(c=>c.eligible).length,0);
+ const {id,templateId,...input}=session;store.save({...input,start:'13:00',end:'15:00'},id);assert.ok(coverage.recommendations(id).candidates.some(c=>c.eligible));target.close();fresh.close();
+});
+
+test('fictional employee-granted exception permits only its specified period',()=>{
+ const target=new DatabaseSync(':memory:'),fresh=new DatabaseSync(':memory:'),store=createScheduleStore(target),coverage=service(target,store);resetDemo(target,fresh,'2026-12-07','exception');const visit=store.list('2026-12-07').find(s=>s.client==='Exception: Rowan F.')!;assert.equal(coverage.recommendations(visit.id).candidates.find(c=>c.employee==='Arden Vale')!.eligible,true);target.exec('DELETE FROM blackout_exemptions');assert.equal(coverage.recommendations(visit.id).candidates.find(c=>c.employee==='Arden Vale')!.eligible,false);target.close();fresh.close();
 });

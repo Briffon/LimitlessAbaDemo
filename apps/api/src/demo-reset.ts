@@ -9,6 +9,8 @@ import {seedAvailabilityDistribution} from './availability-demo.ts';
 const tables=['schedule_sessions','staff_activities','client_absences','schedule_weeks','master_sessions','demo_seed_migrations','blackouts','availability_restrictions','blackout_exemptions','time_off_requests','coverage_history','coverage_weights','demo_seed_receipts'] as const;
 export function resetDemo(target:DatabaseSync,fresh:DatabaseSync,date:string,scenario?:'saturday'|'exception'){
  const store=createScheduleStore(fresh);createCoverageService(fresh,store);
+ // The intake is a real weekly template, so later weeks generate open occurrences too.
+ for(const day of [1,3])fresh.prepare("INSERT INTO master_sessions(weekday,start,end,rbt,bcba,client,location,recurrence) VALUES(?, '17:30','18:30',NULL,'Dr. Elena Rivera','Intake: River F.','North Clinic','weekly')").run(day);
  seedRestrictionExamples(fresh,date);seedAvailabilityDistribution(fresh,date);
  const week=mondayOf(date);for(let i=0;i<5;i++)store.list(addDays(week,7*i));
  // A fictional pending request is seeded as a request; it is never auto-approved.
@@ -18,7 +20,6 @@ export function resetDemo(target:DatabaseSync,fresh:DatabaseSync,date:string,sce
  // Fictional new intake: explicit unassigned opportunities, not conflicting baseline assignments.
  store.save({date:addDays(week,1),start:'19:00',end:'20:00',rbt:null,bcba:'Dr. Elena Rivera',client:'Overtime: River F.',location:'North Clinic',status:'coverage'});
  store.save({date:addDays(week,4),start:'18:00',end:'19:00',rbt:null,bcba:'Dr. Sam Patel',client:'Intake: No Coverage',location:'North Clinic',status:'coverage'});
- for(let i=0;i<5;i++)for(const day of [1,3])store.save({date:addDays(week,i*7+day),start:'17:30',end:'18:30',rbt:null,bcba:'Dr. Elena Rivera',client:'Intake: River F.',location:'North Clinic',status:'coverage'});
  // Planned fictional client absence: cancel that client's dated visits, preserving their assignments for lost-hour metrics.
  const absentDate=addDays(week,31),absentVisit=store.list(absentDate).find(v=>v.date===absentDate&&v.rbt&& !['Maya Chen','Avery Brooks','Jordan Ellis','Briar Bellwood','Kellan Ames'].includes(v.rbt));
  if(absentVisit){fresh.prepare('INSERT INTO client_absences(client,start_date,end_date,reason) VALUES(?,?,?,?)').run(absentVisit.client,absentDate,absentDate,'Planned fictional client absence');for(const visit of store.list(absentDate).filter(v=>v.date===absentDate&&v.client===absentVisit.client&&v.status!=='canceled'))store.save({...visit,status:'canceled'},visit.id)}

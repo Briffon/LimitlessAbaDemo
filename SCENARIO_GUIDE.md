@@ -5,7 +5,7 @@ All names and records are fictional. Sign in as `admin` with `demo123`, open **C
 1. **Employee callout affecting several clients:** Open **Prepare a callout for one or more days**, choose **Prepare callout draft**, review the replacements, preview and approve.
 2. **Client cancellation and six lost hours:** Two new coverage opportunities are drafted for Avery after the cancellations. Review each replacement, preview and approve the batch.
 3. **Employee requests additional hours:** Review the preselected appointment and employee, preview and approve.
-4. **New client needs recurring services:** Select **Prepare matching weekly occurrences**, review the five dated visits, preview and approve. This does not change the master template beyond those occurrences.
+4. **New client needs recurring services:** Select **Prepare matching weekly occurrences**, review the five dated visits, preview and approve. The intake has a weekly template, so later weeks continue to generate open visits. Assignments made here affect only the selected dated occurrences; later occurrences still need coverage.
 5. **Three consecutive days of PTO:** Prepare, preview and approve the callout draft. Open **Time off** and explicitly approve Avery's pending request after resolving conflicts.
 6. **Simultaneous employee callouts:** Prepare the joint callout draft for both preselected employees, review, preview and approve.
 7. **New intake with specific qualifications:** Expand **Eligibility and ranking details** to see qualified and excluded employees. Pick an eligible replacement, preview and approve.

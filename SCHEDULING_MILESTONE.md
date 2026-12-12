@@ -21,5 +21,5 @@
 - [ ] Document results, limitations and scenario demonstrations; explicit scoped status and local commits.
 
 ## Increment validation
-- 29 API tests passed; production and Pages builds passed. Browser suite 3/3 and static Pages browser flow passed, including coverage preview, approval and undo. Mobile navigation overflow introduced by the new tab was fixed.
+- 32 API tests passed; production and Pages builds passed. Browser suite 3/3 and static Pages browser flow passed, including coverage preview, approval and undo. Mobile navigation overflow introduced by the new tab was fixed. A five-week deterministic overlap check and coverage HTTP permission checks pass. Initial weekly assigned-hour, coverage-gap and pending-request metrics are shown.
 - Five-week sample is generated on demand; it is not a resettable, scenario-rich dataset. Current coverage UI does not fulfill the full scenario library or multi-appointment requirements.

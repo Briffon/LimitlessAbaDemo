@@ -21,3 +21,9 @@ test('client overlap is rejected on save',()=>{
  const db=new DatabaseSync(':memory:'),store=createScheduleStore(db),a=store.list('2026-12-07').find(x=>x.rbt)!;
  assert.throws(()=>store.save({...input(a),rbt:null}),/client already has an overlapping/);db.close();
 });
+
+test('preview runs validation without mutating state',()=>{
+ const db=new DatabaseSync(':memory:'),store=createScheduleStore(db),svc=createCoverageService(db,store),a=store.list('2026-12-07').find(x=>x.rbt)!;
+ const valid=[{id:a.id,before:a,after:{...input(a),rbt:null,status:'coverage' as const}}];svc.preview(valid);assert.deepEqual(store.list(a.date).find(x=>x.id===a.id),a);assert.equal(svc.history().length,0);
+ const invalid=[{id:a.id,before:a,after:{...input(a),start:'18:00',end:'09:00'}}];assert.throws(()=>svc.preview(invalid));assert.deepEqual(store.list(a.date).find(x=>x.id===a.id),a);db.close();
+});

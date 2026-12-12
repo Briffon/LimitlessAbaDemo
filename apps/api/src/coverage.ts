@@ -1,5 +1,6 @@
 import type {Session} from './schedule.ts';
 import {duration,mondayOf} from './schedule.ts';
+import {breaksSatisfied} from './break-policy.ts';
 
 /** Fictional configuration. These values are demo policy, not clinical guidance. */
 export type CoverageEmployee={name:string; qualifications:string[]; targetHours:number; maxHours:number; availableDays:number[]; start:string; end:string; preferredClients?:string[];contractedHours?:number;employment?:'full-time'|'part-time';role?:string};
@@ -20,6 +21,7 @@ export function recommendCoverage(request:CoverageRequest, employees:CoverageEmp
   const reasons=[...blocked(employee.name,request)];
   if(!employee.availableDays.includes(new Date(request.date+'T00:00:00Z').getUTCDay())||request.start<employee.start||request.end>employee.end) reasons.push('Outside configured availability');
   if(active.some(s=>s.date===request.date&&overlap(s,request)))reasons.push('Overlapping appointment');
+  if(!breaksSatisfied([...active.filter(s=>s.date===request.date),request]))reasons.push('Configured break requirement');
   if(client.excludedEmployees.includes(employee.name))reasons.push('Client-specific restriction');
   const missing=client.requiredQualifications.filter(q=>!employee.qualifications.includes(q));
   if(missing.length)reasons.push('Missing qualifications: '+missing.join(', '));

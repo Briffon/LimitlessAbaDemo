@@ -3,6 +3,7 @@ import {addFictionalSchedule} from './demo-data.ts';
 import {createBlackoutStore} from './blackouts.ts';
 import {createTimeOffStore} from './time-off.ts';
 import {demoEmployees,eligibilityReasons} from './demo-profiles.ts';
+import {breaksSatisfied} from './break-policy.ts';
 
 export type SessionInput = { date:string; start:string; end:string; rbt:string|null; bcba:string; client:string; location:string; status:'scheduled'|'coverage'|'canceled' };
 export type Session = SessionInput & { id:number; templateId:number|null };
@@ -98,6 +99,7 @@ export function createScheduleStore(db:DatabaseSync) {
    const employee=demoEmployees().find(e=>e.name===x.rbt)!;
    const week=mondayOf(x.date),visits=db.prepare("SELECT start,end FROM schedule_sessions WHERE rbt=? AND date>=? AND date<? AND status!='canceled' AND id!=?").all(x.rbt,week,addDays(week,7),id??-1) as {start:string;end:string}[];
    if(visits.reduce((sum,v)=>sum+duration(v.start,v.end),duration(x.start,x.end))>employee.maxHours)throw Error('This employee would exceed their maximum weekly hours.');
+   const day=db.prepare("SELECT start,end FROM schedule_sessions WHERE rbt=? AND date=? AND status!='canceled' AND id!=?").all(x.rbt,x.date,id??-1) as {start:string;end:string}[];if(!breaksSatisfied([...day,x]))throw Error('This employee needs a configured break before this appointment.');
   }
   if(conflict(x,id)) throw new Error('This RBT already has an overlapping session on that date.');
   if(x.status!=='canceled' && db.prepare("SELECT id FROM schedule_sessions WHERE date=? AND client=? AND status!='canceled' AND start<? AND end>? AND id!=? LIMIT 1").get(x.date,x.client,x.end,x.start,id??-1)) throw new Error('This client already has an overlapping session on that date.');

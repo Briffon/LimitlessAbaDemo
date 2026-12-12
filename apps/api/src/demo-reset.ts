@@ -14,6 +14,7 @@ export function resetDemo(target:DatabaseSync,fresh:DatabaseSync,date:string,sce
  // A fictional pending request is seeded as a request; it is never auto-approved.
  store.timeOff.request({startDate:week,endDate:addDays(week,2),note:'Fictional three-day PTO example'},'Avery Brooks');
  // Fictional new intake: explicit unassigned opportunities, not conflicting baseline assignments.
+ store.save({date:addDays(week,1),start:'19:00',end:'20:00',rbt:null,bcba:'Dr. Elena Rivera',client:'Overtime: River F.',location:'North Clinic',status:'coverage'});
  store.save({date:addDays(week,4),start:'18:00',end:'19:00',rbt:null,bcba:'Dr. Sam Patel',client:'Intake: No Coverage',location:'North Clinic',status:'coverage'});
  for(let i=0;i<5;i++)for(const day of [1,3])store.save({date:addDays(week,i*7+day),start:'17:30',end:'18:30',rbt:null,bcba:'Dr. Elena Rivera',client:'Intake: River F.',location:'North Clinic',status:'coverage'});
  if(scenario==='exception'){

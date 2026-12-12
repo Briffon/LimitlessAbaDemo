@@ -16,7 +16,7 @@
 - [ ] Implement deterministic, configurable eligibility and explanations; enforce the same constraints on writes.
 - [ ] Build coverage workflow supporting appointment/day/multiday changes, splits, swaps, cancellations, intake and administrative alternatives.
 - [ ] Preview affected assignments, hours, warnings, recurrence and gaps; atomic approval, history, rollback and reset.
-- [ ] Implement all 15 reproducible scenarios with in-app instructions and resolution. Four initial selectors exist: multi-client callout, qualified new intake, assignment swap and partial-session split; the other scenarios remain outstanding.
+- [ ] Implement all 15 reproducible scenarios with in-app instructions and resolution. Seven initial selectors exist: multi-client callout, six-hour cancellation, additional hours, three-day PTO, qualified new intake, assignment swap and partial-session split; the other scenarios remain outstanding.
 - [ ] Add filtered operational metrics and integrate calendar/profiles.
 - [ ] Validate unit, integration, permissions, desktop/mobile and Pages; run existing tests, typecheck and builds.
 - [ ] Document results, limitations and scenario demonstrations; explicit scoped status and local commits.

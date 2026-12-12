@@ -4,6 +4,7 @@ import {createScheduleStore, mondayOf} from './schedule.ts';
 import {DatabaseSync} from 'node:sqlite';
 import {users,type User} from './accounts.ts';
 import {createCoverageService} from './coverage-service.ts';
+import {resetDemo} from './demo-reset.ts';
 
 export function createApp(db:DatabaseSync) {
  const store=createScheduleStore(db), coverage=createCoverageService(db,store), app=express(), sessions=new Map<string,User>();
@@ -46,6 +47,7 @@ export function createApp(db:DatabaseSync) {
  app.post('/api/exemptions',admin,(req,res)=>{try{const employee=String(req.body?.employee||'');if(!users.some(u=>u.name===employee&&u.role==='employee'))throw Error('Choose a demo employee.');res.status(201).json({id:store.blackouts.requestExemption(req.body,employee,'admin')})}catch(e){res.status(400).json({error:(e as Error).message})}});
  app.post('/api/exemptions/:id/review',(req,res)=>{try{const user=current(req.headers.cookie)!;if(user.role!=='employee')return res.status(403).json({error:'Only the employee can respond.'});store.blackouts.reviewExemption(Number(req.params.id),user.name,req.body?.status);res.json({ok:true})}catch(e){res.status(400).json({error:(e as Error).message})}});
  app.get('/api/availability',admin,(req,res)=>{try{const p=store.blackouts.period(req.query,'');store.list(p.date);const id=Number(req.query.excludeId)||undefined;const available=users.filter(u=>u.discipline==='RBT').map(u=>u.name).filter(employee=>!store.timeOff.onLeave(employee,p.date)&&!store.blackouts.blocked({...p,employee})&&!store.blackouts.occupied({...p,employee},id));const employee=String(req.query.employee||''),bcba=String(req.query.bcba||'');const availableBcbas=users.filter(u=>u.discipline==='BCBA').map(u=>u.name).filter(employee=>!store.timeOff.onLeave(employee,p.date)&&!store.blackouts.blocked({...p,employee})&&!store.blackouts.occupied({...p,employee},id));res.json({available,availableBcbas,timeOff:employee?store.timeOff.onLeave(employee,p.date):false,bcbaTimeOff:bcba?store.timeOff.onLeave(bcba,p.date):false,blocked:employee?store.blackouts.blocked({...p,employee}):false,bcbaBlocked:bcba?store.blackouts.blocked({...p,employee:bcba}):false})}catch(e){res.status(400).json({error:(e as Error).message})}});
+ app.post('/api/demo/reset',admin,(_req,res)=>{const fresh=new DatabaseSync(':memory:');try{resetDemo(db,fresh,new Date().toISOString().slice(0,10));res.json({ok:true})}catch(e){res.status(400).json({error:(e as Error).message})}finally{fresh.close()}});
  app.get('/api/coverage/recommendations/:id',admin,(req,res)=>{try{res.json(coverage.recommendations(Number(req.params.id)))}catch(e){res.status(400).json({error:(e as Error).message})}});
  app.post('/api/coverage/preview',admin,(req,res)=>{try{res.json(coverage.preview(req.body?.changes))}catch(e){res.status(400).json({error:(e as Error).message})}});
  app.post('/api/coverage/apply',admin,(req,res)=>{try{res.json(coverage.apply(req.body?.changes))}catch(e){res.status(400).json({error:(e as Error).message})}});

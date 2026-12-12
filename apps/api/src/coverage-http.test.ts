@@ -8,6 +8,7 @@ test('coverage routes require management and validate a preview before applying'
  const login=async(username:string)=>{const r=await fetch(base+'/api/login',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({username,password:'demo123'})});return r.headers.get('set-cookie')!.split(';')[0]};
  try{const admin=await login('admin'),employee=await login('maya');const rows=((await (await fetch(base+'/api/sessions?week=2026-12-07',{headers:{cookie:admin}})).json()) as {sessions:Session[]}).sessions;const row=rows.find(s=>s.rbt)!;
   for(const route of ['/api/coverage/recommendations/'+row.id,'/api/coverage/history'])assert.equal((await fetch(base+route,{headers:{cookie:employee}})).status,403);
+  assert.equal((await fetch(base+'/api/demo/reset',{method:'POST',headers:{cookie:employee}})).status,403);
   const changes=[{id:row.id,before:row,after:{...row,rbt:null,status:'coverage'}}],opts={method:'POST',headers:{cookie:admin,'content-type':'application/json'},body:JSON.stringify({changes})};
   assert.equal((await fetch(base+'/api/coverage/preview',opts)).status,200);assert.equal((await fetch(base+'/api/coverage/apply',{...opts,headers:{...opts.headers,cookie:employee}})).status,403);
   assert.equal((await fetch(base+'/api/coverage/apply',opts)).status,200);assert.equal((await fetch(base+'/api/coverage/apply',opts)).status,400);

@@ -3,6 +3,7 @@ import wasmUrl from 'sql.js/dist/sql-wasm.wasm?url';
 import type {DatabaseSync} from 'node:sqlite';
 import {createScheduleStore,mondayOf} from '../../api/src/schedule.ts';
 import {createCoverageService} from '../../api/src/coverage-service.ts';
+import {resetDemo} from '../../api/src/demo-reset.ts';
 import {users,type User} from '../../api/src/accounts.ts';
 import {seedRestrictionExamples} from '../../api/src/restriction-demo.ts';
 import {seedAvailabilityDistribution} from '../../api/src/availability-demo.ts';
@@ -28,14 +29,14 @@ const ready=(async()=>{
  if(!saved){const date=localDate();seedRestrictionExamples(database,date);seedAvailabilityDistribution(database,date)}
  function persist(){const bytes=db.export();let binary='';for(let i=0;i<bytes.length;i+=0x8000)binary+=String.fromCharCode(...bytes.subarray(i,i+0x8000));localStorage.setItem(DB_KEY,btoa(binary))}
  persist();
- return {store,coverage,persist};
+ return {store,coverage,persist,reset:()=>{const fresh=new SQL.Database();try{resetDemo(database,adapt(fresh),localDate())}finally{fresh.close()}}};
 })();
 function current(){return users.find(u=>u.username===sessionStorage.getItem(USER_KEY))}
 function requireUser(){const u=current();if(!u)throw Error('Sign in required.');return u}
 function admin(){const u=requireUser();if(u.role!=='admin')throw Error('Admin access required.');return u}
 function employee(){const u=requireUser();if(u.role!=='employee')throw Error('Employees submit their own requests.');return u}
 export async function staticApi(url:string,options?:RequestInit):Promise<any>{
- const {store,coverage,persist}=await ready;
+ const {store,coverage,persist,reset}=await ready;
  const parsed=new URL(url,location.origin),path=parsed.pathname,method=options?.method||'GET',query=parsed.searchParams;
  const body=options?.body?JSON.parse(String(options.body)):{};
  const review=path.match(/^\/api\/(time-off|restrictions|blackouts|exemptions)\/(\d+)\/review$/);
@@ -47,6 +48,7 @@ export async function staticApi(url:string,options?:RequestInit):Promise<any>{
   if(path==='/api/logout'&&method==='POST'){sessionStorage.removeItem(USER_KEY);return null}
   if(path==='/api/me')return requireUser();
   const user=requireUser();
+  if(path==='/api/demo/reset'&&method==='POST'){admin();reset();return {ok:true}}
   const recommendation=path.match(/^\/api\/coverage\/recommendations\/(\d+)$/), undo=path.match(/^\/api\/coverage\/history\/(\d+)\/undo$/);
   if(recommendation){admin();return coverage.recommendations(Number(recommendation[1]))}
   if(path==='/api/coverage/preview'&&method==='POST'){admin();return coverage.preview(body.changes)}

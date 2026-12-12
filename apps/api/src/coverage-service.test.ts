@@ -32,3 +32,9 @@ test('multi-appointment callout applies and rolls back as one history item',()=>
  const db=new DatabaseSync(':memory:'),store=createScheduleStore(db),svc=createCoverageService(db,store),rows=store.list('2026-12-07').filter(x=>x.rbt==='Maya Chen'&&x.status==='scheduled').slice(0,3);assert.equal(rows.length,3);
  const changes=rows.map(before=>({id:before.id,before,after:{...input(before),rbt:null,status:'coverage' as const}}));const preview=svc.preview(changes);assert.equal(preview.remainingGaps,3);const applied=svc.apply(changes);assert.equal(svc.history().length,1);assert.ok(rows.every(row=>store.list(row.date).find(s=>s.id===row.id)!.rbt===null));svc.undo(applied.id);assert.ok(rows.every(row=>store.list(row.date).find(s=>s.id===row.id)!.rbt===row.rbt));db.close();
 });
+
+test('simultaneous appointment swaps validate against the final batch and undo atomically',()=>{
+ const db=new DatabaseSync(':memory:'),store=createScheduleStore(db),svc=createCoverageService(db,store),rows=store.list('2026-12-07').filter(x=>x.rbt&&x.status==='scheduled');
+ const a=rows.find(x=>rows.some(y=>y.id!==x.id&&y.date===x.date&&y.start===x.start&&y.end===x.end&&y.rbt!==x.rbt))!;const b=rows.find(y=>y.id!==a.id&&y.date===a.date&&y.start===a.start&&y.end===a.end&&y.rbt!==a.rbt)!;
+ const changes=[{id:a.id,before:a,after:{...input(a),rbt:b.rbt}},{id:b.id,before:b,after:{...input(b),rbt:a.rbt}}];svc.preview(changes);const result=svc.apply(changes);assert.equal(store.list(a.date).find(s=>s.id===a.id)!.rbt,b.rbt);svc.undo(result.id);assert.equal(store.list(a.date).find(s=>s.id===a.id)!.rbt,a.rbt);db.close();
+});

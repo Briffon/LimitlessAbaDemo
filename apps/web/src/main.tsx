@@ -87,7 +87,7 @@ function App(){
  useEffect(()=>{if(!user)api('/api/demo-examples?week='+monday(localDate())).then(data=>setExamples(data.examples)).catch(()=>setExamples([]))},[user]);
  useEffect(()=>{if(user)api('/api/blackouts').then(data=>{setBlackouts(data.blackouts);setRestrictions(data.restrictions);setBlackoutsError(false)}).catch(()=>{setBlackouts([]);setBlackoutsError(true)});else setBlackouts([])},[user]);
  useEffect(()=>{if(user?.role==='admin')api('/api/master').then(setMaster).catch((e:Error)=>setError(e.message));else setMaster([])},[user]);
- useEffect(()=>{if(!user){setSessions([]);return}let active=true;setLoading(true);setError('');api('/api/sessions?week='+week).then(data=>{if(active)setSessions(data.sessions)}).catch((e:Error)=>{if(active)setError(e.message)}).finally(()=>{if(active)setLoading(false)});return()=>{active=false}},[week,user]);
+ useEffect(()=>{if(!user){setSessions([]);return}let active=true;setLoading(true);setError('');api('/api/sessions?week='+week).then(data=>{if(active)setSessions(data.sessions)}).catch((e:Error)=>{if(active)setError(e.message)}).finally(()=>{if(active)setLoading(false)});return()=>{active=false}},[week,user,page]);
  async function refresh(){const data=await api('/api/sessions?week='+week);setSessions(data.sessions)}
  const masterSessions=useMemo(()=>master.map(m=>({id:m.id,date:addDays(week,m.weekday),start:m.start,end:m.end,rbt:m.rbt,bcba:m.bcba,client:m.client,location:m.location,status:(m.rbt?'scheduled':'coverage') as Status,templateId:m.id,recurrence:m.recurrence})),[master,week]);
  const source=sessions;

@@ -1,5 +1,5 @@
 import type {DatabaseSync} from 'node:sqlite';
-import {users} from './accounts.ts';
+import {demoEmployees,demoClient} from './demo-profiles.ts';
 import {duration,type Session,type SessionInput,type createScheduleStore} from './schedule.ts';
 import {recommendCoverage,type CoverageClient,type CoverageEmployee} from './coverage.ts';
 
@@ -8,12 +8,10 @@ type Change={id:number;before:Session;after:SessionInput};
 export function createCoverageService(db:DatabaseSync,store:Store){
  db.exec(`CREATE TABLE IF NOT EXISTS coverage_history(id INTEGER PRIMARY KEY, created_at TEXT NOT NULL, changes_json TEXT NOT NULL, undone INTEGER NOT NULL DEFAULT 0)`);
  function snapshot(date:string){return store.list(date)}
- function profiles(sessions:Session[]):CoverageEmployee[]{
-  return users.filter(u=>u.discipline==='RBT').map((u,i)=>({name:u.name,qualifications:['RBT',...(i%3===0?['behavior-support']:[])],targetHours:i%4===0?24:36,maxHours:i%4===0?36:40,availableDays:[1,2,3,4,5,6],start:'08:00',end:'18:00'}));
- }
+ function profiles(_sessions:Session[]):CoverageEmployee[]{return demoEmployees()}
  function client(name:string):CoverageClient{
   const rows=store.master().filter(x=>x.client===name&&x.rbt),counts=new Map<string,number>();for(const row of rows)counts.set(row.rbt!,1+(counts.get(row.rbt!)||0));
-  const ranked=[...counts].sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0]));return {name,requiredQualifications:['RBT'],excludedEmployees:[],primary:ranked[0]?.[0],secondary:ranked[1]?.[0]};
+  const ranked=[...counts].sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0]));return {...demoClient(name),primary:ranked[0]?.[0],secondary:ranked[1]?.[0]};
  }
  function recommendations(id:number){
   const row=db.prepare('SELECT id,date,start,end,rbt,bcba,client,location,status,template_id AS templateId FROM schedule_sessions WHERE id=?').get(id) as unknown as Session|undefined;

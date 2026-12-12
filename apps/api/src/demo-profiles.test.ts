@@ -1,0 +1,11 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {DatabaseSync} from 'node:sqlite';
+import {createScheduleStore} from './schedule.ts';
+import {demoEmployees,eligibilityReasons} from './demo-profiles.ts';
+test('intake qualifications and client-specific restrictions apply to schedule saves',()=>{
+ const db=new DatabaseSync(':memory:'),store=createScheduleStore(db);const base={date:'2027-01-04',start:'19:00',end:'20:00',bcba:'Dr. Elena Rivera',client:'Intake: River F.',location:'North Clinic',status:'scheduled' as const};
+ assert.match(eligibilityReasons('Maya Chen',base.client).join(' '),/Client-specific restriction/);assert.throws(()=>store.save({...base,rbt:'Maya Chen'}),/not eligible/);
+ const missing=demoEmployees().find(p=>!p.qualifications.includes('behavior-support')&&p.name!=='Maya Chen')!;assert.throws(()=>store.save({...base,rbt:missing.name}),/Missing qualifications/);
+ const qualified=demoEmployees().find(p=>p.qualifications.includes('behavior-support')&&p.name!=='Maya Chen')!;assert.equal(store.save({...base,rbt:qualified.name}).rbt,qualified.name);db.close();
+});

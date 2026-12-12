@@ -553,3 +553,11 @@ footer{margin:14px;color:var(--muted)}
 @media(max-width:760px){.unavailability-page{padding:22px 16px 44px}.unavailability-content{grid-template-columns:1fr}.unavailability-heading{margin-bottom:18px}.unavailability-heading h1{font-size:23px}}
 @media(max-width:500px){.unavailability-page{padding:18px 12px 36px}.unavailability-content>.blackout-list,.unavailability-content>.blackout-form{padding:16px}.unavailability-heading p{font-size:.8rem}.unavailability-back{padding:8px;font-size:.75rem}.top-actions .blackouts-open{font-size:.7rem;letter-spacing:-.02em}}
 @media(max-width:500px){.unavailability-content .blackout-row{align-items:flex-start}}
+/* Keep unavailable times together with the selected employee's weekly total. */
+.weekly-rbt-summary{display:flex;flex-wrap:wrap;gap:12px 20px}
+.weekly-rbt-summary .weekly-total{margin-left:auto}
+.weekly-rbt-summary .filtered-blackouts{flex:0 0 100%;width:100%;padding:10px 0 0;border:0;border-top:1px solid var(--line);background:transparent}
+.weekly-rbt-summary .filtered-blackouts strong{font-size:11px}
+.weekly-rbt-summary .filtered-blackout-list span{width:auto;text-align:left;margin:0}
+.weekly-rbt-summary .filtered-blackouts button{width:auto;margin-left:auto}
+@media(max-width:760px){.weekly-rbt-summary{display:grid;grid-template-columns:minmax(0,1fr) auto}.weekly-rbt-summary .weekly-total{margin:0}.weekly-rbt-summary .filtered-blackouts{grid-column:1/-1}.weekly-rbt-summary .filtered-blackouts button{margin-left:0}}

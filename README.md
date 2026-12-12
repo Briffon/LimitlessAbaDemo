@@ -60,7 +60,7 @@ Choose **Unavailability** in the header to open its page. Employees request recu
 
 Approved restrictions block overlapping assignments in the API. Newly generated recurring sessions that conflict are marked as needing coverage and leave the restricted RBT or BCBA unassigned. Managers can request an exception for a specific session; the employee can approve it or grant a date-specific exception directly. Exceptions never approve future dates automatically. The editor suggests alternatives using recorded sessions and approved restrictions only, not qualifications, location, preferences or complete real-world availability.
 
-The Unavailability page lists recurring restrictions and their status. An admin filtering by RBT sees that person's approved restrictions for the selected week. Earlier one-time demo records are retained under “Earlier dated restrictions” and still affect scheduling.
+The Unavailability page lists recurring restrictions and their status. An admin filtering by RBT sees that person's approved unavailability days and hours alongside the weekly hours total for the selected week. Earlier one-time demo records are retained under “Earlier dated restrictions” and still affect scheduling.
 
 To add pre-existing fictional recurring restrictions for approximately one quarter of demo employees once, run:
 

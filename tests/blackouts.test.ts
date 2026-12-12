@@ -28,7 +28,10 @@ test('employees and managers review blackouts and employee-approved exemptions',
   dialog=page.locator('.unavailability-page');await dialog.getByRole('button',{name:'Approve'}).click();await dialog.getByText('approved',{exact:true}).waitFor();await dialog.getByRole('link',{name:'← Schedule'}).click();
   await page.getByRole('button',{name:/^Choose week:/}).click();await page.getByRole('dialog',{name:'Calendar'}).getByLabel('Go to date').fill('2028-01-03');await page.getByRole('button',{name:'Close calendar'}).click();
   await page.getByRole('button',{name:/^Filters/}).click();await page.getByRole('dialog',{name:'Filters'}).getByLabel('RBT',{exact:true}).selectOption('Maya Chen');await page.getByRole('button',{name:'Done'}).click();
-  await page.getByText('Approved availability restrictions').waitFor();assert.match(await page.locator('.filtered-blackouts').innerText(),/Every Mon.*7:00p.*8:00p/);
+  await page.getByText('Unavailability this week').waitFor();assert.match(await page.locator('.weekly-rbt-summary .filtered-blackouts').innerText(),/Every Mon.*7:00p.*8:00p/);
+  assert.ok(await page.locator('.weekly-rbt-summary .weekly-total-value').isVisible());
+  for(const width of [320,390,800,1440]){await page.setViewportSize({width,height:844});const sizes=await page.evaluate(()=>({width:document.documentElement.scrollWidth,viewport:innerWidth}));assert.ok(sizes.width<=sizes.viewport+1,JSON.stringify(sizes));assert.ok(await page.locator('.weekly-rbt-summary .filtered-blackouts').isVisible())}
+  await page.setViewportSize({width:390,height:844});
   await page.getByRole('button',{name:'View all restrictions'}).click();await page.getByRole('heading',{name:'Recurring unavailability',exact:true}).waitFor();
   for(const width of [320,390,800,1440]){await page.setViewportSize({width,height:844});const sizes=await page.evaluate(()=>({width:document.documentElement.scrollWidth,viewport:innerWidth}));assert.ok(sizes.width<=sizes.viewport+1,JSON.stringify(sizes));if(process.env.DEMO_SCREENSHOT&&width===390)await page.screenshot({path:process.env.DEMO_SCREENSHOT,fullPage:true})}
   await page.reload();await page.getByRole('heading',{name:'Unavailability',exact:true}).waitFor();assert.match(page.url(),/#unavailability$/);await page.setViewportSize({width:390,height:844});await page.getByRole('link',{name:'← Schedule'}).click();

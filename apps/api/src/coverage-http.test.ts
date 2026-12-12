@@ -11,7 +11,7 @@ test('coverage routes require management and validate a preview before applying'
   assert.equal((await fetch(base+'/api/coverage/split/apply',{method:'POST',headers:{cookie:employee,'content-type':'application/json'},body:'{}'})).status,403);
   assert.equal((await fetch(base+'/api/demo/reset',{method:'POST',headers:{cookie:employee}})).status,403);
   const changes=[{id:row.id,before:row,after:{...row,rbt:null,status:'coverage'}}],opts={method:'POST',headers:{cookie:admin,'content-type':'application/json'},body:JSON.stringify({changes})};
-  assert.equal((await fetch(base+'/api/coverage/preview',opts)).status,200);assert.equal((await fetch(base+'/api/coverage/apply',{...opts,headers:{...opts.headers,cookie:employee}})).status,403);
-  assert.equal((await fetch(base+'/api/coverage/apply',opts)).status,200);assert.equal((await fetch(base+'/api/coverage/apply',opts)).status,400);
+  const reviewed=await fetch(base+'/api/coverage/preview',opts);assert.equal(reviewed.status,200);const {token}=await reviewed.json() as {token:string};assert.equal((await fetch(base+'/api/coverage/apply',{...opts,headers:{...opts.headers,cookie:employee}})).status,403);assert.equal((await fetch(base+'/api/coverage/apply',opts)).status,400);const approved={...opts,body:JSON.stringify({changes,previewToken:token})};
+  assert.equal((await fetch(base+'/api/coverage/apply',approved)).status,200);assert.equal((await fetch(base+'/api/coverage/apply',approved)).status,400);
  }finally{await new Promise<void>(r=>server.close(()=>r()));db.close()}
 });

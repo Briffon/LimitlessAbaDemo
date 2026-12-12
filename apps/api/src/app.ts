@@ -36,6 +36,7 @@ export function createApp(db:DatabaseSync) {
  app.post('/api/logout',(req,res)=>{const token=req.headers.cookie?.split(';').map(x=>x.trim()).find(x=>x.startsWith('demo_session='))?.slice(13);if(token)sessions.delete(token);res.setHeader('Set-Cookie','demo_session=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0');res.status(204).end()});
  app.get('/api/me',(req,res)=>{const user=current(req.headers.cookie);return user?res.json(user):res.status(401).json({error:'Sign in required.'})});
  app.use('/api',(req,res,next)=>current(req.headers.cookie)?next():res.status(401).json({error:'Sign in required.'}));
+ const previewToken=(body:any)=>{if(typeof body?.previewToken!=='string'||! /^[0-9a-f]{16}$/.test(body.previewToken))throw Error('Preview this change before approval.');return body.previewToken as string};
  const admin:express.RequestHandler=(req,res,next)=>current(req.headers.cookie)?.role==='admin'?next():void res.status(403).json({error:'Admin access required.'});
  app.get('/api/time-off',(req,res)=>{const user=current(req.headers.cookie)!;res.json(store.timeOff.list(user.role==='admin'?undefined:user.name))});
  app.post('/api/time-off',(req,res)=>{try{const user=current(req.headers.cookie)!;if(user.role!=='employee')return res.status(403).json({error:'Employees submit their own time-off requests.'});res.status(201).json({id:store.timeOff.request(req.body,user.name)})}catch(e){res.status(400).json({error:(e as Error).message})}});
@@ -52,15 +53,15 @@ export function createApp(db:DatabaseSync) {
  app.post('/api/demo/reset',admin,(req,res)=>{const fresh=new DatabaseSync(':memory:');try{resetDemo(db,fresh,new Date().toISOString().slice(0,10),req.body?.scenario==='saturday'?'saturday':req.body?.scenario==='exception'?'exception':undefined);res.json({ok:true})}catch(e){res.status(400).json({error:(e as Error).message})}finally{fresh.close()}});
  app.get('/api/coverage/recommendations/:id',admin,(req,res)=>{try{res.json(coverage.recommendations(Number(req.params.id)))}catch(e){res.status(400).json({error:(e as Error).message})}});
  app.post('/api/coverage/activity/preview',admin,(req,res)=>{try{res.json(coverage.removeActivity(req.body.before,false))}catch(e){res.status(400).json({error:(e as Error).message})}});
- app.post('/api/coverage/activity/apply',admin,(req,res)=>{try{res.json(coverage.removeActivity(req.body.before,true))}catch(e){res.status(400).json({error:(e as Error).message})}});
+ app.post('/api/coverage/activity/apply',admin,(req,res)=>{try{res.json(coverage.removeActivity(req.body.before,true,previewToken(req.body)))}catch(e){res.status(400).json({error:(e as Error).message})}});
  app.post('/api/coverage/delete/preview',admin,(req,res)=>{try{res.json(coverage.deleteAppointment(req.body.before,false))}catch(e){res.status(400).json({error:(e as Error).message})}});
- app.post('/api/coverage/delete/apply',admin,(req,res)=>{try{res.json(coverage.deleteAppointment(req.body.before,true))}catch(e){res.status(400).json({error:(e as Error).message})}});
+ app.post('/api/coverage/delete/apply',admin,(req,res)=>{try{res.json(coverage.deleteAppointment(req.body.before,true,previewToken(req.body)))}catch(e){res.status(400).json({error:(e as Error).message})}});
  app.post('/api/coverage/create/preview',admin,(req,res)=>{try{res.json(coverage.createAppointment(req.body,false))}catch(e){res.status(400).json({error:(e as Error).message})}});
- app.post('/api/coverage/create/apply',admin,(req,res)=>{try{res.json(coverage.createAppointment(req.body,true))}catch(e){res.status(400).json({error:(e as Error).message})}});
+ app.post('/api/coverage/create/apply',admin,(req,res)=>{try{const {previewToken:_token,...input}=req.body;res.json(coverage.createAppointment(input,true,previewToken(req.body)))}catch(e){res.status(400).json({error:(e as Error).message})}});
  app.post('/api/coverage/split/preview',admin,(req,res)=>{try{res.json(coverage.split(req.body,false))}catch(e){res.status(400).json({error:(e as Error).message})}});
- app.post('/api/coverage/split/apply',admin,(req,res)=>{try{res.json(coverage.split(req.body,true))}catch(e){res.status(400).json({error:(e as Error).message})}});
+ app.post('/api/coverage/split/apply',admin,(req,res)=>{try{const {previewToken:_token,...input}=req.body;res.json(coverage.split(input,true,previewToken(req.body)))}catch(e){res.status(400).json({error:(e as Error).message})}});
  app.post('/api/coverage/preview',admin,(req,res)=>{try{res.json(coverage.preview(req.body?.changes))}catch(e){res.status(400).json({error:(e as Error).message})}});
- app.post('/api/coverage/apply',admin,(req,res)=>{try{res.json(coverage.apply(req.body?.changes))}catch(e){res.status(400).json({error:(e as Error).message})}});
+ app.post('/api/coverage/apply',admin,(req,res)=>{try{res.json(coverage.apply(req.body?.changes,previewToken(req.body)))}catch(e){res.status(400).json({error:(e as Error).message})}});
  app.get('/api/activities',(req,res)=>{try{const user=current(req.headers.cookie)!,rows=coverage.activities(String(req.query.week||new Date().toISOString().slice(0,10)));res.json(user.role==='admin'?rows:rows.filter(a=>a.employee===user.name))}catch(e){res.status(400).json({error:(e as Error).message})}});
  app.get('/api/coverage/weights',admin,(_req,res)=>res.json(coverage.weights()));
  app.put('/api/coverage/weights',admin,(req,res)=>{try{res.json(coverage.setWeights(req.body))}catch(e){res.status(400).json({error:(e as Error).message})}});

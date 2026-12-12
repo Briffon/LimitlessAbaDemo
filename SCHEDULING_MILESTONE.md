@@ -41,3 +41,5 @@
 - All 15 scenario themes have scripted Pages flows, with the no-valid-therapist case verified as an uncovered request. The late-change scenario is a distinct three-employee reassignment. Further review against the full milestone remains required.
 
 - PTO and UTO are separate, validated request types, including migration of existing records. Multi-appointment drafts display both original and proposed dates/times, staff and clients before approval.
+
+- Coverage approvals require a matching preview revision covering the proposal, affected weekly schedules, staff activities and scheduling policies. Preview shows gaps within the change and across affected weeks. A stale or altered proposal is rejected and must be previewed again.

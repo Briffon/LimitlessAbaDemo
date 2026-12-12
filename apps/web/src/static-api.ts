@@ -18,6 +18,7 @@ function adapt(db:Database):DatabaseSync{
   })
  } as unknown as DatabaseSync;
 }
+const previewToken=(body:any)=>{if(typeof body?.previewToken!=='string'||! /^[0-9a-f]{16}$/.test(body.previewToken))throw Error('Preview this change before approval.');return body.previewToken as string};
 const localDate=()=>{const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')};
 const ready=(async()=>{
  const SQL=await initSqlJs({locateFile:()=>wasmUrl});
@@ -50,15 +51,15 @@ export async function staticApi(url:string,options?:RequestInit):Promise<any>{
   const recommendation=path.match(/^\/api\/coverage\/recommendations\/(\d+)$/), undo=path.match(/^\/api\/coverage\/history\/(\d+)\/undo$/);
   if(recommendation){admin();return coverage.recommendations(Number(recommendation[1]))}
   if(path==='/api/coverage/activity/preview'&&method==='POST'){admin();return coverage.removeActivity(body.before,false)}
-  if(path==='/api/coverage/activity/apply'&&method==='POST'){admin();return coverage.removeActivity(body.before,true)}
+  if(path==='/api/coverage/activity/apply'&&method==='POST'){admin();return coverage.removeActivity(body.before,true,previewToken(body))}
   if(path==='/api/coverage/delete/preview'&&method==='POST'){admin();return coverage.deleteAppointment(body.before,false)}
-  if(path==='/api/coverage/delete/apply'&&method==='POST'){admin();return coverage.deleteAppointment(body.before,true)}
+  if(path==='/api/coverage/delete/apply'&&method==='POST'){admin();return coverage.deleteAppointment(body.before,true,previewToken(body))}
   if(path==='/api/coverage/create/preview'&&method==='POST'){admin();return coverage.createAppointment(body,false)}
-  if(path==='/api/coverage/create/apply'&&method==='POST'){admin();return coverage.createAppointment(body,true)}
+  if(path==='/api/coverage/create/apply'&&method==='POST'){admin();const {previewToken:_token,...input}=body;return coverage.createAppointment(input,true,previewToken(body))}
   if(path==='/api/coverage/split/preview'&&method==='POST'){admin();return coverage.split(body,false)}
-  if(path==='/api/coverage/split/apply'&&method==='POST'){admin();return coverage.split(body,true)}
+  if(path==='/api/coverage/split/apply'&&method==='POST'){admin();const {previewToken:_token,...input}=body;return coverage.split(input,true,previewToken(body))}
   if(path==='/api/coverage/preview'&&method==='POST'){admin();return coverage.preview(body.changes)}
-  if(path==='/api/coverage/apply'&&method==='POST'){admin();return coverage.apply(body.changes)}
+  if(path==='/api/coverage/apply'&&method==='POST'){admin();return coverage.apply(body.changes,previewToken(body))}
   if(path==='/api/activities'){const items=coverage.activities(query.get('week')||localDate());return user.role==='admin'?items:items.filter(a=>a.employee===user.name)}
   if(path==='/api/coverage/weights'){admin();return method==='PUT'?coverage.setWeights(body):coverage.weights()}
   if(path==='/api/coverage/metrics'){admin();return coverage.metricsRange(query.get('week')||localDate(),Number(query.get('weeks')||1))}

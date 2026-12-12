@@ -30,7 +30,7 @@ test('preview runs validation without mutating state',()=>{
 
 test('multi-appointment callout applies and rolls back as one history item',()=>{
  const db=new DatabaseSync(':memory:'),store=createScheduleStore(db),svc=createCoverageService(db,store),rows=store.list('2026-12-07').filter(x=>x.rbt==='Maya Chen'&&x.status==='scheduled').slice(0,3);assert.equal(rows.length,3);
- const changes=rows.map(before=>({id:before.id,before,after:{...input(before),rbt:null,status:'coverage' as const}}));const preview=svc.preview(changes);assert.equal(preview.remainingGaps,3);const applied=svc.apply(changes);assert.equal(svc.history().length,1);assert.ok(rows.every(row=>store.list(row.date).find(s=>s.id===row.id)!.rbt===null));svc.undo(applied.id);assert.ok(rows.every(row=>store.list(row.date).find(s=>s.id===row.id)!.rbt===row.rbt));db.close();
+ const changes=rows.map(before=>({id:before.id,before,after:{...input(before),rbt:null,status:'coverage' as const}}));const preview=svc.preview(changes);assert.equal(preview.remainingGaps,3);assert.ok(preview.remainingGapsTotal>=3);const applied=svc.apply(changes);assert.equal(svc.history().length,1);assert.ok(rows.every(row=>store.list(row.date).find(s=>s.id===row.id)!.rbt===null));svc.undo(applied.id);assert.ok(rows.every(row=>store.list(row.date).find(s=>s.id===row.id)!.rbt===row.rbt));db.close();
 });
 
 test('simultaneous appointment swaps validate against the final batch and undo atomically',()=>{
@@ -72,4 +72,12 @@ test('ranking preferences persist, validate and never override hard eligibility'
 
 test('multiweek metrics sum individual weeks without treating the period as one overtime week',()=>{
  const db=new DatabaseSync(':memory:'),store=createScheduleStore(db),svc=createCoverageService(db,store),weeks=Array.from({length:4},(_,i)=>svc.metrics(addDays('2026-12-07',i*7))),total=svc.metricsRange('2026-12-07',4);assert.equal(total.weeks,4);assert.equal(total.directHours,weeks.reduce((n,w)=>n+w.directHours,0));assert.equal(total.uncovered,weeks.reduce((n,w)=>n+w.uncovered,0));const employee=total.employees[0];assert.equal(employee.overtime,weeks.reduce((n,w)=>n+w.employees[0].overtime,0));assert.throws(()=>svc.metricsRange('2026-12-07',6));db.close();
+});
+
+test('approval rejects a stale or altered preview even when the target appointment is unchanged',()=>{
+ const db=new DatabaseSync(':memory:'),store=createScheduleStore(db),svc=createCoverageService(db,store),rows=store.list('2026-12-07'),a=rows.find(s=>s.rbt)!,b=rows.find(s=>s.rbt&&s.id!==a.id)!,changes=[{id:a.id,before:a,after:{...input(a),rbt:null,status:'coverage' as const}}],preview=svc.preview(changes);
+ assert.throws(()=>svc.apply([{...changes[0],after:{...changes[0].after,status:'canceled'}}],preview.token),/changed/);store.save({...input(b),status:'canceled'},b.id);assert.throws(()=>svc.apply(changes,preview.token),/changed/);assert.deepEqual(store.list(a.date).find(s=>s.id===a.id),a);assert.equal(svc.history().length,0);db.close();
+});
+test('preview token tracks policy changes for new appointments',()=>{
+ const db=new DatabaseSync(':memory:'),store=createScheduleStore(db),svc=createCoverageService(db,store),input={date:'2026-12-12',start:'19:00',end:'20:00',rbt:null,bcba:'Dr. Elena Rivera',client:'Fictional token test',location:'North Clinic',status:'coverage' as const},preview=svc.createAppointment(input,false);svc.setWeights({...svc.weights(),deficit:7});assert.throws(()=>svc.createAppointment(input,true,preview.token),/changed/);assert.equal(store.list(input.date).some(s=>s.client===input.client),false);db.close();
 });

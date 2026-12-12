@@ -33,6 +33,12 @@ export function createCoverageService(db:DatabaseSync,store:Store){
   const candidates=recommendPeriod(request);
   return {session:row,candidates};
  }
+ // Revision binds approval to both the proposed change and the relevant schedule/policy state.
+ function revision(kind:string,payload:unknown,dates:string[]){
+  const weeks=[...new Set(dates.map(mondayOf))].sort();const data=weeks.map(week=>({week,sessions:db.prepare('SELECT * FROM schedule_sessions WHERE date>=? AND date<? ORDER BY id').all(week,addDays(week,7)),activities:db.prepare('SELECT * FROM staff_activities WHERE date>=? AND date<? ORDER BY id').all(week,addDays(week,7))}));
+  const policies=['time_off_requests','blackouts','availability_restrictions','blackout_exemptions','client_absences','coverage_weights'].map(table=>db.prepare(`SELECT * FROM ${table} ORDER BY 1`).all());const value=JSON.stringify({kind,payload,data,policies,profiles:demoStaff(),master:db.prepare('SELECT * FROM master_sessions ORDER BY id').all()});let hash=14695981039346656037n;for(let i=0;i<value.length;i++)hash=BigInt.asUintN(64,(hash^BigInt(value.charCodeAt(i)))*1099511628211n);return hash.toString(16).padStart(16,'0');
+ }
+ function verifyRevision(expected:string|undefined,actual:string){if(expected!==undefined&&expected!==actual)throw Error('The schedule or policies changed. Refresh the preview.');}
  function summary(changes:Change[]){
   if(!Array.isArray(changes)||!changes.length||changes.length>100)throw Error('Choose 1–100 changes.');
   if(new Set(changes.map(c=>c.id)).size!==changes.length)throw Error('Each session may occur once.');
@@ -45,10 +51,10 @@ export function createCoverageService(db:DatabaseSync,store:Store){
   const linkedSupervision=rows.flatMap(({before})=>activities(before.date).filter(a=>a.kind==='supervision'&&a.sessionId===before.id));
   return {changes:rows,hours,weeklyHours:[...weekly.values()],linkedSupervision,remainingGaps:rows.filter(x=>x.after.status!=='canceled'&&!x.after.rbt).length,recurrence:'Only the selected dated occurrences change; templates and other weeks are unchanged.'};
  }
- function execute(changes:Change[],commit:boolean){
-  const result=summary(changes);for(const c of changes)store.list(c.after.date);
+ function execute(changes:Change[],commit:boolean,expected?:string){
+  summary(changes);for(const c of changes)store.list(c.after.date);
   db.exec('BEGIN IMMEDIATE');try{
-   summary(changes);
+   const result=summary(changes),token=revision('changes',changes,changes.flatMap(c=>[c.before.date,c.after.date]));verifyRevision(expected,token);
    for(const c of changes)db.prepare("UPDATE schedule_sessions SET status='canceled' WHERE id=?").run(c.id);
    for(const c of changes){
     if(c.after.rbt && c.after.status!=='canceled'){
@@ -58,13 +64,14 @@ export function createCoverageService(db:DatabaseSync,store:Store){
     }
     store.save(c.after,c.id);
    }
-   if(!commit){db.exec('ROLLBACK');return result}
+   const weeks=[...new Set(changes.flatMap(c=>[mondayOf(c.before.date),mondayOf(c.after.date)]))],remainingGapsTotal=weeks.flatMap(week=>store.list(week)).filter(v=>v.status!=='canceled'&&(!v.rbt||v.status==='coverage')).length;
+   if(!commit){db.exec('ROLLBACK');return {...result,remainingGapsTotal,token}}
    const id=Number(db.prepare('INSERT INTO coverage_history(created_at,changes_json) VALUES(?,?)').run(new Date().toISOString(),JSON.stringify(changes)).lastInsertRowid);
-   db.exec('COMMIT');return {...result,id};
+   db.exec('COMMIT');return {...result,remainingGapsTotal,token,id};
   }catch(e){db.exec('ROLLBACK');throw e}
  }
  function preview(changes:Change[]){return execute(changes,false)}
- function apply(changes:Change[]){return execute(changes,true) as ReturnType<typeof summary>&{id:number}}
+ function apply(changes:Change[],expected?:string){return execute(changes,true,expected) as ReturnType<typeof summary>&{id:number}}
  function metrics(date:string){
   const visits=store.list(date),staff=activities(date),employees=demoStaff().map(employee=>{const scheduled=visits.filter(v=>v.rbt===employee.name&&v.status!=='canceled').reduce((n,v)=>n+duration(v.start,v.end),0)+staff.filter(a=>a.employee===employee.name&&a.kind!=='break').reduce((n,a)=>n+duration(a.start,a.end),0);return {name:employee.name,role:employee.role,employment:employee.employment,emergencyCoverage:employee.emergencyCoverage||false,contracted:employee.contractedHours,scheduled,target:employee.targetHours,max:employee.maxHours,deficit:Math.max(0,employee.targetHours-scheduled),overtime:Math.max(0,scheduled-40)}});
   const master=store.master(),clients=new Map<string,number>();for(const v of visits)if(v.status!=='canceled')clients.set(v.client,(clients.get(v.client)||0)+(v.rbt?duration(v.start,v.end):0));
@@ -79,42 +86,44 @@ export function createCoverageService(db:DatabaseSync,store:Store){
   const sum=(key:'directHours'|'totalHours'|'adminHours'|'supervisionHours'|'breakHours'|'assignedHours'|'uncovered'|'canceledHours')=>periods.reduce((n,p)=>n+p[key],0);
   return {...base,weeks,activities:periods.flatMap(p=>p.activities),clientAbsences:[...new Map(periods.flatMap(p=>p.clientAbsences).map(a=>[a.id,a])).values()],employees,clients:[...clients.values()],directHours:sum('directHours'),totalHours:sum('totalHours'),adminHours:sum('adminHours'),supervisionHours:sum('supervisionHours'),breakHours:sum('breakHours'),assignedHours:sum('assignedHours'),uncovered:sum('uncovered'),canceledHours:sum('canceledHours')};
  }
- function removeActivity(before:Activity,commit:boolean){
+ function removeActivity(before:Activity,commit:boolean,expected?:string){
   if(!before||!Number.isSafeInteger(before.id)||!['admin','supervision'].includes(before.kind))throw Error('Choose an administrative or supervision activity.');
   const current=db.prepare('SELECT id,date,start,end,employee,kind,label,client,session_id AS sessionId FROM staff_activities WHERE id=?').get(before.id) as unknown as Activity|undefined;
   if(!current||JSON.stringify(current)!==JSON.stringify(before))throw Error('The activity changed. Refresh the preview.');
-  const original=metrics(before.date);db.exec('BEGIN IMMEDIATE');try{
+  store.list(before.date);db.exec('BEGIN IMMEDIATE');try{
+   const original=metrics(before.date),token=revision('activity',before,[before.date]);verifyRevision(expected,token);
    db.prepare('DELETE FROM staff_activities WHERE id=?').run(before.id);const updated=metrics(before.date),weeklyHours=updated.employees.filter(e=>e.name===before.employee).map(e=>({employee:e.name,week:updated.week,before:original.employees.find(x=>x.name===e.name)?.scheduled||0,after:e.scheduled,max:e.max}));
-   const details={before,weeklyHours,hours:{},remainingGaps:0,recurrence:'Only this dated staff activity is removed; other activities are unchanged.'};
+   const remainingGapsTotal=store.list(before.date).filter(v=>v.status!=='canceled'&&(!v.rbt||v.status==='coverage')).length;const details={before,weeklyHours,hours:{},remainingGaps:0,remainingGapsTotal,token,recurrence:'Only this dated staff activity is removed; other activities are unchanged.'};
    if(!commit){db.exec('ROLLBACK');return details}const id=Number(db.prepare('INSERT INTO coverage_history(created_at,changes_json) VALUES(?,?)').run(new Date().toISOString(),JSON.stringify({kind:'remove_activity',before})).lastInsertRowid);db.exec('COMMIT');return {...details,id};
   }catch(e){db.exec('ROLLBACK');throw e}
  }
- function deleteAppointment(before:Session,commit:boolean){
+ function deleteAppointment(before:Session,commit:boolean,expected?:string){
   if(!before||!Number.isSafeInteger(before.id))throw Error('Choose an appointment.');const current=db.prepare('SELECT id,date,start,end,rbt,bcba,client,location,status,template_id AS templateId FROM schedule_sessions WHERE id=?').get(before.id) as unknown as Session|undefined;
-  if(!current||JSON.stringify(current)!==JSON.stringify(before))throw Error('The schedule changed. Refresh the preview.');const original=metrics(before.date);db.exec('BEGIN IMMEDIATE');try{
-   store.remove(before.id);const updated=metrics(before.date),weeklyHours=updated.employees.filter(e=>e.name===before.rbt).map(e=>({employee:e.name,week:updated.week,before:original.employees.find(x=>x.name===e.name)?.scheduled||0,after:e.scheduled,max:e.max}));
-   const details={before,weeklyHours,hours:{},remainingGaps:0,recurrence:'Only this dated occurrence is removed; the template and other weeks are unchanged.'};if(!commit){db.exec('ROLLBACK');return details}
+  if(!current||JSON.stringify(current)!==JSON.stringify(before))throw Error('The schedule changed. Refresh the preview.');store.list(before.date);db.exec('BEGIN IMMEDIATE');try{
+   const original=metrics(before.date),token=revision('delete',before,[before.date]);verifyRevision(expected,token);store.remove(before.id);const updated=metrics(before.date),weeklyHours=updated.employees.filter(e=>e.name===before.rbt).map(e=>({employee:e.name,week:updated.week,before:original.employees.find(x=>x.name===e.name)?.scheduled||0,after:e.scheduled,max:e.max}));
+   const remainingGapsTotal=store.list(before.date).filter(v=>v.status!=='canceled'&&(!v.rbt||v.status==='coverage')).length;const details={before,weeklyHours,hours:{},remainingGaps:0,remainingGapsTotal,token,recurrence:'Only this dated occurrence is removed; the template and other weeks are unchanged.'};if(!commit){db.exec('ROLLBACK');return details}
    const id=Number(db.prepare('INSERT INTO coverage_history(created_at,changes_json) VALUES(?,?)').run(new Date().toISOString(),JSON.stringify({kind:'delete',before})).lastInsertRowid);db.exec('COMMIT');return {...details,id};
   }catch(e){db.exec('ROLLBACK');throw e}
  }
- function createAppointment(input:SessionInput,commit:boolean){
-  store.list(input.date);const original=metrics(input.date);db.exec('BEGIN IMMEDIATE');try{
-   const saved=store.save(input),updated=metrics(input.date),weeklyHours=updated.employees.filter(e=>e.name===input.rbt).map(e=>({employee:e.name,week:updated.week,before:original.employees.find(x=>x.name===e.name)?.scheduled||0,after:e.scheduled,max:e.max}));
-   const details={created:saved,weeklyHours,hours:{},remainingGaps:saved.rbt?0:1,recurrence:'This creates one dated occurrence; no recurring template changes.'};
+ function createAppointment(input:SessionInput,commit:boolean,expected?:string){
+  store.list(input.date);db.exec('BEGIN IMMEDIATE');try{
+   const original=metrics(input.date),token=revision('create',input,[input.date]);verifyRevision(expected,token);const saved=store.save(input),updated=metrics(input.date),weeklyHours=updated.employees.filter(e=>e.name===input.rbt).map(e=>({employee:e.name,week:updated.week,before:original.employees.find(x=>x.name===e.name)?.scheduled||0,after:e.scheduled,max:e.max}));
+   const remainingGapsTotal=store.list(saved.date).filter(v=>v.status!=='canceled'&&(!v.rbt||v.status==='coverage')).length;const details={created:saved,weeklyHours,hours:{},remainingGaps:saved.rbt?0:1,remainingGapsTotal,token,recurrence:'This creates one dated occurrence; no recurring template changes.'};
    if(!commit){db.exec('ROLLBACK');return details}
    const id=Number(db.prepare('INSERT INTO coverage_history(created_at,changes_json) VALUES(?,?)').run(new Date().toISOString(),JSON.stringify({kind:'create',after:saved})).lastInsertRowid);db.exec('COMMIT');return {...details,id};
   }catch(e){db.exec('ROLLBACK');throw e}
  }
- function split(input:{before:Session;splitTime:string;first:string;second:string},commit:boolean){
+ function split(input:{before:Session;splitTime:string;first:string;second:string},commit:boolean,expected?:string){
   const before=input?.before;if(!before||!input.first||!input.second||input.first===input.second||!/^([01]\d|2[0-3]):[0-5]\d$/.test(input.splitTime)||input.splitTime<=before.start||input.splitTime>=before.end||before.status==='canceled')throw Error('Choose two different employees and a split time within the appointment.');
   const current=db.prepare('SELECT id,date,start,end,rbt,bcba,client,location,status,template_id AS templateId FROM schedule_sessions WHERE id=?').get(before.id) as unknown as Session|undefined;
   if(!current||JSON.stringify(current)!==JSON.stringify(before))throw Error('The schedule changed. Refresh the preview.');
   const first:SessionInput={...before,end:input.splitTime,rbt:input.first,status:'scheduled'},second:SessionInput={...before,start:input.splitTime,rbt:input.second,status:'scheduled'};
-  const original=metrics(before.date);
+  store.list(before.date);
   db.exec('BEGIN IMMEDIATE');try{
+   const original=metrics(before.date),token=revision('split',input,[before.date]);verifyRevision(expected,token);
    db.prepare("UPDATE schedule_sessions SET status='canceled' WHERE id=?").run(before.id);
    const savedFirst=store.save(first,before.id),savedSecond=store.save(second);
-   const updated=metrics(before.date),names=new Set([before.rbt,input.first,input.second].filter((n):n is string=>!!n));const weeklyHours=updated.employees.filter(e=>names.has(e.name)).map(e=>({employee:e.name,week:updated.week,before:original.employees.find(x=>x.name===e.name)?.scheduled||0,after:e.scheduled,max:e.max}));const details={before,first,second,weeklyHours,hours:{},remainingGaps:0,recurrence:'Only this dated occurrence is split; other weeks are unchanged.'};
+   const updated=metrics(before.date),names=new Set([before.rbt,input.first,input.second].filter((n):n is string=>!!n));const weeklyHours=updated.employees.filter(e=>names.has(e.name)).map(e=>({employee:e.name,week:updated.week,before:original.employees.find(x=>x.name===e.name)?.scheduled||0,after:e.scheduled,max:e.max}));const remainingGapsTotal=store.list(before.date).filter(v=>v.status!=='canceled'&&(!v.rbt||v.status==='coverage')).length;const details={before,first,second,weeklyHours,hours:{},remainingGaps:0,remainingGapsTotal,token,recurrence:'Only this dated occurrence is split; other weeks are unchanged.'};
    if(!commit){db.exec('ROLLBACK');return details}
    const id=Number(db.prepare('INSERT INTO coverage_history(created_at,changes_json) VALUES(?,?)').run(new Date().toISOString(),JSON.stringify({kind:'split',before,first:savedFirst,second:savedSecond})).lastInsertRowid);db.exec('COMMIT');return {...details,id};
   }catch(e){db.exec('ROLLBACK');throw e}

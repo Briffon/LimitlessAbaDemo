@@ -62,8 +62,8 @@ Approved restrictions block overlapping assignments in the API. Newly generated 
 
 The Availability panel lists recurring restrictions and their status. An admin filtering by RBT sees that person's approved restrictions for the selected week. Earlier one-time demo records are retained and clearly marked as legacy.
 
-To add a small set of pre-existing fictional recurring restrictions once, run:
+To add pre-existing fictional recurring restrictions for approximately one quarter of demo employees once, run:
 
     DEMO_MODE=true ./node_modules/node/bin/node --experimental-strip-types apps/api/src/seed-restrictions.ts
 
-The seed checks existing generated schedules, does not approve submitted requests, and records a receipt to avoid duplicates. Dates depend on when the seed is run.
+The seed checks existing generated schedules, does not approve submitted requests, and records a receipt to avoid duplicates. Some examples start in a later week to preserve existing assignments. Dates depend on when the seed is run.

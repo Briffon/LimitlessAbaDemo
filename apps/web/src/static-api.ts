@@ -50,6 +50,10 @@ export async function staticApi(url:string,options?:RequestInit):Promise<any>{
   if(path==='/api/demo/reset'&&method==='POST'){admin();reset(body.scenario==='saturday'?'saturday':body.scenario==='exception'?'exception':undefined);return {ok:true}}
   const recommendation=path.match(/^\/api\/coverage\/recommendations\/(\d+)$/), undo=path.match(/^\/api\/coverage\/history\/(\d+)\/undo$/);
   if(recommendation){admin();return coverage.recommendations(Number(recommendation[1]))}
+  const supervision=path.match(/^\/api\/coverage\/supervision\/(\d+)\/recommendations$/);
+  if(supervision){admin();return coverage.supervisionCandidates(Number(supervision[1]))}
+  if(path==='/api/coverage/supervision/preview'&&method==='POST'){admin();return coverage.reassignSupervision(body,false)}
+  if(path==='/api/coverage/supervision/apply'&&method==='POST'){admin();const {previewToken:_token,...input}=body;return coverage.reassignSupervision(input,true,previewToken(body))}
   if(path==='/api/coverage/activity/preview'&&method==='POST'){admin();return coverage.removeActivity(body.before,false)}
   if(path==='/api/coverage/activity/apply'&&method==='POST'){admin();return coverage.removeActivity(body.before,true,previewToken(body))}
   if(path==='/api/coverage/delete/preview'&&method==='POST'){admin();return coverage.deleteAppointment(body.before,false)}

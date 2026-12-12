@@ -66,7 +66,8 @@ export function createScheduleStore(db:DatabaseSync) {
      if(row.recurrence==='alternate_a'&&!even || row.recurrence==='alternate_b'&&even) continue;
      const date=addDays(week,row.weekday);
      const rbt=row.rbt&&blackouts.blocked({employee:row.rbt,date,start:row.start,end:row.end})?null:row.rbt;
-     insert.run(date,row.start,row.end,rbt,row.bcba,row.client,row.location,rbt?'scheduled':'coverage',row.id);
+     const bcba=blackouts.blocked({employee:row.bcba,date,start:row.start,end:row.end})?'':row.bcba;
+     insert.run(date,row.start,row.end,rbt,bcba,row.client,row.location,rbt&&bcba?'scheduled':'coverage',row.id);
     }
     db.prepare('INSERT INTO schedule_weeks(week) VALUES(?)').run(week);
    }
@@ -87,8 +88,8 @@ export function createScheduleStore(db:DatabaseSync) {
   const x=validate(input);
   if(id!==undefined && !db.prepare('SELECT id FROM schedule_sessions WHERE id=?').get(id)) throw new Error('Session not found.');
   ensureWeek(x.date);
-  if(x.status!=='canceled'&&blackouts.blocked({employee:x.bcba,date:x.date,start:x.start,end:x.end})) throw new Error('This BCBA has an approved blackout during this session. An employee-approved exemption is required.');
-  if(x.rbt&&x.status!=='canceled'&&blackouts.blocked({employee:x.rbt,date:x.date,start:x.start,end:x.end})) throw new Error('This employee has an approved blackout during this session. An employee-approved exemption is required.');
+  if(x.status!=='canceled'&&blackouts.blocked({employee:x.bcba,date:x.date,start:x.start,end:x.end})) throw new Error('This BCBA has an approved availability restriction during this session. An employee-approved exemption is required.');
+  if(x.rbt&&x.status!=='canceled'&&blackouts.blocked({employee:x.rbt,date:x.date,start:x.start,end:x.end})) throw new Error('This employee has an approved availability restriction during this session. An employee-approved exemption is required.');
   if(conflict(x,id)) throw new Error('This RBT already has an overlapping session on that date.');
   let savedId=id;
   if(id===undefined){ensureWeek(x.date);const result=db.prepare('INSERT INTO schedule_sessions(date,start,end,rbt,bcba,client,location,status) VALUES(?,?,?,?,?,?,?,?)').run(x.date,x.start,x.end,x.rbt,x.bcba,x.client,x.location,x.status);savedId=Number(result.lastInsertRowid);}

@@ -51,20 +51,19 @@ Use the sign-in screen’s account selector to choose any fictional RBT or BCBA.
 
 ## Safety and scope
 
-This demo uses deliberately public demo credentials and is not suitable for real information; keep it on localhost. Do not expose it publicly or connect a real tenant. Microsoft Teams, AI, Excel, request approvals, and production authentication are outside this milestone. The scheduling logic is separated from the HTTP server for future integration. No Excel import is enabled.
+This demo uses deliberately public demo credentials and is not suitable for real information; keep it on localhost. Do not expose it publicly or connect a real tenant. Microsoft Teams, AI, Excel, and production authentication are outside this milestone. The scheduling logic is separated from the HTTP server for future integration. No Excel import is enabled.
 
 
-### Blackout dates and exemptions
+### Recurring availability restrictions
 
-Choose **Blackouts** in the header. Employees can request a full day or a time period and see their request history. An administrator reviews each request; approval is blocked if an existing RBT or BCBA assignment overlaps, so the manager must first resolve that session. The demo generates the relevant recurring week before checking.
+Choose **Availability** in the header. Employees request recurring unavailable times by choosing weekdays, hours, an effective date, and an optional end date. Administrators review the requests; approval is blocked if already-generated RBT or BCBA sessions overlap, so those assignments must first be resolved. This feature represents an ongoing work restriction, not a time-off request.
 
-Approved blackouts prevent administrators from creating or changing overlapping assignments. In the session editor, the manager can request an exemption and see alternative employees who have neither a recorded overlapping session nor an approved blackout for the period. The affected employee must explicitly approve or deny the exemption in **Blackouts**; an employee can also voluntarily allow work for an entire approved blackout period; approval permits scheduling only for that period and does not create a session. Suggestions use only recorded demo schedules and blackouts, not qualifications, location, preferences or actual availability. This is fictional demo functionality, not production authentication or a real leave system.
+Approved restrictions block overlapping assignments in the API. Newly generated recurring sessions that conflict are marked as needing coverage and leave the restricted RBT or BCBA unassigned. Managers can request an exception for a specific session; the employee can approve it or grant a date-specific exception directly. Exceptions never approve future dates automatically. The editor suggests alternatives using recorded sessions and approved restrictions only, not qualifications, location, preferences or complete real-world availability.
 
+The Availability panel lists recurring restrictions and their status. An admin filtering by RBT sees that person's approved restrictions for the selected week. Earlier one-time demo records are retained and clearly marked as legacy.
 
-The admin's **Blackouts** panel lists approved periods separately from pending and denied requests. Select an RBT in **Filters** to see that employee's approved blackout periods for the selected week; approved exceptions may permit work for some or all of a period.
+To add a small set of pre-existing fictional recurring restrictions once, run:
 
-To add a small set of pre-existing fictional blackout examples to a demo database once, run:
+    DEMO_MODE=true ./node_modules/node/bin/node --experimental-strip-types apps/api/src/seed-restrictions.ts
 
-    DEMO_MODE=true ./node_modules/node/bin/node --experimental-strip-types apps/api/src/seed-blackouts.ts
-
-The example seed checks for existing sessions and requests, leaves them intact, and records a receipt so it is not applied twice. It creates pre-existing sample records; it does not approve submitted requests. Dates are relative to the day the command runs.
+The seed checks existing generated schedules, does not approve submitted requests, and records a receipt to avoid duplicates. Dates depend on when the seed is run.

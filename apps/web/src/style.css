@@ -529,3 +529,4 @@ footer{margin:14px;color:var(--muted)}
 .filtered-blackouts strong{color:var(--text)}.filtered-blackout-list{display:flex;gap:6px;flex-wrap:wrap}.filtered-blackout-list span{padding:5px 8px;border-radius:6px;background:rgba(191,139,78,.18);color:var(--text)}
 .filtered-blackouts button{margin-left:auto;color:var(--accent);font-size:.8rem}
 @media(max-width:500px){.filtered-blackouts{padding:10px 12px}.filtered-blackouts button{margin-left:0}}
+.restriction-days{display:flex;flex-wrap:wrap;gap:6px;border:0;padding:0;margin:12px 0}.restriction-days legend{font-weight:600;margin-bottom:7px}.blackout-form .restriction-days label{display:flex;align-items:center;gap:4px;margin:0;padding:6px;border:1px solid var(--line);border-radius:6px}.restriction-days input{width:auto}

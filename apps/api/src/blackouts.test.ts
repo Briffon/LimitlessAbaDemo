@@ -29,7 +29,7 @@ test('blackout approvals, employee exemptions and suggestions enforce scheduling
   const original=week.sessions.find(s=>s.date===next.date&&s.client==='Oliver W.');
   assert.equal(original?.rbt,'Maya Chen');assert.equal(original?.status,'scheduled');
   const visit={...next,rbt:'Maya Chen',bcba:'Dr. Elena Rivera',client:'Fictional client',location:'North Clinic',status:'scheduled'};
-  res=await call('/api/sessions',admin,visit);assert.equal(res.status,400);assert.match((await res.json() as {error:string}).error,/blackout/);
+  res=await call('/api/sessions',admin,visit);assert.equal(res.status,400);assert.match((await res.json() as {error:string}).error,/restriction/);
   let availability=await (await call('/api/availability?date=2026-01-12&start=19:00&end=20:00&employee=Maya%20Chen',admin)).json() as {available:string[];blocked:boolean};
   assert.equal(availability.blocked,true);assert.ok(!availability.available.includes('Maya Chen'));assert.ok(availability.available.length>0);
   res=await call('/api/exemptions',admin,{...next,employee:'Maya Chen'});assert.equal(res.status,201);const ex=await res.json() as {id:number};
@@ -44,7 +44,7 @@ test('blackout approvals, employee exemptions and suggestions enforce scheduling
   const bcbaPeriod={date:'2026-01-13',start:'19:00',end:'20:00'};
   res=await call('/api/blackouts',elena,bcbaPeriod);const bcbaRequest=await res.json() as {id:number};
   assert.equal((await call('/api/blackouts/'+bcbaRequest.id+'/review',admin,{status:'approved'})).status,200);
-  res=await call('/api/sessions',admin,{...visit,...bcbaPeriod,rbt:null});assert.equal(res.status,400);assert.match((await res.json() as {error:string}).error,/BCBA.*blackout/);
+  res=await call('/api/sessions',admin,{...visit,...bcbaPeriod,rbt:null});assert.equal(res.status,400);assert.match((await res.json() as {error:string}).error,/BCBA.*restriction/);
   assert.equal((await call('/api/exemptions/volunteer',admin,bcbaPeriod)).status,403);
   assert.equal((await call('/api/exemptions/volunteer',elena,bcbaPeriod)).status,201);
   assert.equal((await call('/api/sessions',admin,{...visit,...bcbaPeriod,rbt:null})).status,201);

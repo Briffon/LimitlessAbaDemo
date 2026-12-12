@@ -30,3 +30,10 @@ Teams, AI, Excel, production authentication and deployment remain outside this m
 
 - [x] Add conflict-checked fictional example periods without changing existing sessions or submitted requests.
 - [x] Show the selected RBT's approved blackouts for the displayed week and list all approved periods for admins.
+
+
+## Follow-up: recurring availability
+
+- [x] Recurring weekday and time restrictions, effective dates, optional end dates, and manager review.
+- [x] Enforce restrictions in session edits, coverage suggestions, and future recurring schedule generation.
+- [x] Date-specific employee-approved exceptions and fictional recurring examples.

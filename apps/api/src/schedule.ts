@@ -1,6 +1,7 @@
 import { DatabaseSync } from 'node:sqlite';
 import {addFictionalSchedule} from './demo-data.ts';
 import {createBlackoutStore} from './blackouts.ts';
+import {createTimeOffStore} from './time-off.ts';
 
 export type SessionInput = { date:string; start:string; end:string; rbt:string|null; bcba:string; client:string; location:string; status:'scheduled'|'coverage'|'canceled' };
 export type Session = SessionInput & { id:number; templateId:number|null };
@@ -46,7 +47,7 @@ export function createScheduleStore(db:DatabaseSync) {
  CREATE TABLE IF NOT EXISTS schedule_weeks(week TEXT PRIMARY KEY);
  CREATE TABLE IF NOT EXISTS schedule_sessions(id INTEGER PRIMARY KEY, date TEXT NOT NULL, start TEXT NOT NULL, end TEXT NOT NULL, rbt TEXT, bcba TEXT NOT NULL, client TEXT NOT NULL, location TEXT NOT NULL, status TEXT NOT NULL, template_id INTEGER);
  CREATE INDEX IF NOT EXISTS schedule_date_idx ON schedule_sessions(date);`);
- const blackouts=createBlackoutStore(db);
+ const blackouts=createBlackoutStore(db),timeOff=createTimeOffStore(db);
  if(!(db.prepare('SELECT COUNT(*) n FROM master_sessions').get() as {n:number}).n) {
   const stmt=db.prepare('INSERT INTO master_sessions(weekday,start,end,rbt,bcba,client,location,recurrence) VALUES(?,?,?,?,?,?,?,?)');
   for(const row of seed) stmt.run(...row);
@@ -65,8 +66,8 @@ export function createScheduleStore(db:DatabaseSync) {
      const even=((parity%2)+2)%2===0;
      if(row.recurrence==='alternate_a'&&!even || row.recurrence==='alternate_b'&&even) continue;
      const date=addDays(week,row.weekday);
-     const rbt=row.rbt&&blackouts.blocked({employee:row.rbt,date,start:row.start,end:row.end})?null:row.rbt;
-     const bcba=blackouts.blocked({employee:row.bcba,date,start:row.start,end:row.end})?'':row.bcba;
+     const rbt=row.rbt&&(timeOff.onLeave(row.rbt,date)||blackouts.blocked({employee:row.rbt,date,start:row.start,end:row.end}))?null:row.rbt;
+     const bcba=timeOff.onLeave(row.bcba,date)||blackouts.blocked({employee:row.bcba,date,start:row.start,end:row.end})?'':row.bcba;
      insert.run(date,row.start,row.end,rbt,bcba,row.client,row.location,rbt&&bcba?'scheduled':'coverage',row.id);
     }
     db.prepare('INSERT INTO schedule_weeks(week) VALUES(?)').run(week);
@@ -88,6 +89,7 @@ export function createScheduleStore(db:DatabaseSync) {
   const x=validate(input);
   if(id!==undefined && !db.prepare('SELECT id FROM schedule_sessions WHERE id=?').get(id)) throw new Error('Session not found.');
   ensureWeek(x.date);
+  if(x.status!=='canceled'&&(timeOff.onLeave(x.bcba,x.date)||(x.rbt&&timeOff.onLeave(x.rbt,x.date))))throw new Error('This employee has approved time off on this date. Choose another employee.');
   if(x.status!=='canceled'&&blackouts.blocked({employee:x.bcba,date:x.date,start:x.start,end:x.end})) throw new Error('This BCBA has an approved availability restriction during this session. An employee-approved exemption is required.');
   if(x.rbt&&x.status!=='canceled'&&blackouts.blocked({employee:x.rbt,date:x.date,start:x.start,end:x.end})) throw new Error('This employee has an approved availability restriction during this session. An employee-approved exemption is required.');
   if(conflict(x,id)) throw new Error('This RBT already has an overlapping session on that date.');
@@ -97,5 +99,5 @@ export function createScheduleStore(db:DatabaseSync) {
   return db.prepare('SELECT id,date,start,end,rbt,bcba,client,location,status,template_id AS templateId FROM schedule_sessions WHERE id=?').get(savedId!) as unknown as Session;
  }
  function remove(id:number){return Number(db.prepare('DELETE FROM schedule_sessions WHERE id=?').run(id).changes)>0}
- return {master,list,save,remove,blackouts};
+ return {master,list,save,remove,blackouts,timeOff};
 }

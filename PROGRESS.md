@@ -41,3 +41,10 @@ Teams, AI, Excel, production authentication and deployment remain outside this m
 - [x] Provide varied recurring availability examples for about one quarter of fictional employees without changing existing sessions.
 
 - [x] Move recurring unavailability management to its own responsive page.
+
+
+## Follow-up: separate time off
+
+- [x] Separate recurring unavailability from specific-date time-off requests.
+- [x] Employee submission, admin pending count and review, request history and SQLite persistence.
+- [x] Conflict checks before approval and enforcement in session edits, suggestions and future recurring weeks.

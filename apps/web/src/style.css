@@ -561,3 +561,10 @@ footer{margin:14px;color:var(--muted)}
 .weekly-rbt-summary .filtered-blackout-list span{width:auto;text-align:left;margin:0}
 .weekly-rbt-summary .filtered-blackouts button{width:auto;margin-left:auto}
 @media(max-width:760px){.weekly-rbt-summary{display:grid;grid-template-columns:minmax(0,1fr) auto}.weekly-rbt-summary .weekly-total{margin:0}.weekly-rbt-summary .filtered-blackouts{grid-column:1/-1}.weekly-rbt-summary .filtered-blackouts button{margin-left:0}}
+.section-nav{display:flex;align-items:center;gap:6px;margin:0 0 16px;padding:5px;width:max-content;max-width:100%;background:var(--surface);border:1px solid var(--line);border-radius:9px}
+.section-nav button{border:0;background:transparent;color:var(--muted);padding:9px 12px;border-radius:6px;font-size:.8rem;font-weight:700;white-space:nowrap}
+.section-nav button[aria-current=page]{background:var(--accent2);color:var(--text)}
+.nav-badge{display:inline-grid;place-items:center;min-width:20px;height:20px;padding:0 5px;margin-left:6px;border-radius:50%;background:#7564ea;color:white;font-size:.7rem}
+.time-off-notice{grid-column:1/-1;padding:12px;border-radius:8px;background:var(--accent2);color:var(--text)}
+.unavailability-content textarea{width:100%;min-height:80px;resize:vertical;border:1px solid var(--line);border-radius:7px;background:var(--input);color:var(--text);padding:9px;font:inherit}
+@media(max-width:500px){.section-nav{width:100%;margin-bottom:0;justify-content:space-between;border-radius:0;border-left:0;border-right:0}.section-nav button{padding:8px 7px;font-size:.73rem}}

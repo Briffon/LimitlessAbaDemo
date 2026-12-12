@@ -67,3 +67,10 @@ To add pre-existing fictional recurring restrictions for approximately one quart
     DEMO_MODE=true ./node_modules/node/bin/node --experimental-strip-types apps/api/src/seed-restrictions.ts
 
 The seed checks existing generated schedules, does not approve submitted requests, and records a receipt to avoid duplicates. Some examples start in a later week to preserve existing assignments. Dates depend on when the seed is run.
+
+
+### Time-off requests
+
+Choose **Time off** for specific dates, separate from recurring **Unavailability**. Employees can submit an inclusive date range and an optional fictional note. Admins see pending requests in the app, approve or deny them, and can review history. This local demo stores requests in SQLite; it does not send email or Teams notifications.
+
+An administrator must resolve existing scheduled RBT or BCBA sessions before approving a conflicting request. Approved time off blocks new assignments on those dates and causes conflicting future template assignments to be left unassigned and marked for coverage. Pending and denied requests do not change the schedule. The availability suggestions only check the recorded demo schedule, approved recurring restrictions and approved time off.

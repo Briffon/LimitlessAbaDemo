@@ -26,7 +26,7 @@ test('edits persist, reject overlaps, and do not reappear after deletion',()=>{
  let db=new DatabaseSync(path),store=createScheduleStore(db);
  const monday=store.list('2026-01-05'),existing=monday.find(x=>x.rbt==='Maya Chen')!;
  const originalHours=monday.filter(x=>x.rbt==='Maya Chen'&&x.status!=='canceled').reduce((sum,x)=>sum+duration(x.start,x.end),0);
- const session={date:existing.date,start:'09:30',end:'10:30',rbt:existing.rbt,bcba:'Dr. Test',client:'Test Client',location:'Test Clinic',status:'scheduled' as const};
+ const session={date:existing.date,start:'09:30',end:'10:30',rbt:existing.rbt,bcba:'Dr. Sam Patel',client:'Test Client',location:'Test Clinic',status:'scheduled' as const};
  assert.throws(()=>store.save(session),/overlapping/);
  const saved=store.save({...session,start:'16:00',end:'17:30'});
  assert.throws(()=>store.save({...session,start:'17:00',end:'18:00'}),/overlapping/);
@@ -58,7 +58,7 @@ test('HTTP API supports creation, update, listing and removal',async()=>{
   assert.equal((await fetch(base+'/api/sessions')).status,401);
   login=await fetch(base+'/api/login',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({username:'admin',password:'demo123'})});
   const cookie=login.headers.get('set-cookie')!.split(';')[0];
-  const body={date:'2026-01-06',start:'16:00',end:'17:00',rbt:null,bcba:'Dr. Demo',client:'Demo Client',location:'North Clinic',status:'coverage'};
+  const body={date:'2026-01-06',start:'16:00',end:'17:00',rbt:null,bcba:'Dr. Elena Rivera',client:'Demo Client',location:'North Clinic',status:'coverage'};
   let res=await fetch(base+'/api/sessions',{method:'POST',headers:{'content-type':'application/json',cookie},body:JSON.stringify(body)});assert.equal(res.status,201);
   const created=await res.json() as {id:number};
   res=await fetch(base+'/api/sessions/'+created.id,{method:'PUT',headers:{'content-type':'application/json',cookie},body:JSON.stringify({...body,status:'canceled'})});assert.equal(res.status,200);

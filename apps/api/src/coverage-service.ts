@@ -40,7 +40,7 @@ export function createCoverageService(db:DatabaseSync,store:Store){
  }
  function verifyRevision(expected:string|undefined,actual:string){if(expected!==undefined&&expected!==actual)throw Error('The schedule or policies changed. Refresh the preview.');}
  function summary(changes:Change[]){
-  if(!Array.isArray(changes)||!changes.length||changes.length>100)throw Error('Choose 1–100 changes.');
+  if(!Array.isArray(changes)||!changes.length||changes.length>500)throw Error('Choose 1–500 changes.');
   if(new Set(changes.map(c=>c.id)).size!==changes.length)throw Error('Each session may occur once.');
   const rows: Array<{before:Session;after:SessionInput}>=[];
   for(const change of changes){const current=db.prepare('SELECT id,date,start,end,rbt,bcba,client,location,status,template_id AS templateId FROM schedule_sessions WHERE id=?').get(change.id) as unknown as Session|undefined;if(!current||JSON.stringify(current)!==JSON.stringify(change.before))throw Error('The schedule changed. Refresh the preview.');rows.push({before:current,after:change.after})}

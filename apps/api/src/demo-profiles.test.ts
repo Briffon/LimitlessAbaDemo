@@ -11,5 +11,13 @@ test('intake qualifications and client-specific restrictions apply to schedule s
 });
 
 test('normal schedule editor rejects assignments exceeding a weekly maximum',()=>{
- const db=new DatabaseSync(':memory:'),store=createScheduleStore(db);store.list('2026-12-07');assert.throws(()=>store.save({date:'2026-12-12',start:'06:00',end:'18:00',rbt:'Maya Chen',bcba:'Dr. Elena Rivera',client:'Fictional overtime case',location:'North Clinic',status:'scheduled'}),/maximum weekly hours/);db.close();
+ const db=new DatabaseSync(':memory:'),store=createScheduleStore(db);store.list('2026-12-07');assert.throws(()=>store.save({date:'2026-12-12',start:'07:00',end:'19:00',rbt:'Maya Chen',bcba:'Dr. Elena Rivera',client:'Fictional overtime case',location:'North Clinic',status:'scheduled'}),/maximum weekly hours/);db.close();
+});
+
+test('an appointment outside configured employee hours is rejected',()=>{
+ const db=new DatabaseSync(':memory:'),store=createScheduleStore(db);assert.throws(()=>store.save({date:'2026-12-07',start:'02:00',end:'03:00',rbt:'Maya Chen',bcba:'Dr. Elena Rivera',client:'Fictional early case',location:'North Clinic',status:'scheduled'}),/outside configured availability/);db.close();
+});
+
+test('a supervising clinician must have the fictional BCBA qualification',()=>{
+ const db=new DatabaseSync(':memory:'),store=createScheduleStore(db);assert.throws(()=>store.save({date:'2026-12-07',start:'19:00',end:'20:00',rbt:null,bcba:'Maya Chen',client:'Fictional supervision test',location:'North Clinic',status:'coverage'}),/qualified demo BCBA/);db.close();
 });

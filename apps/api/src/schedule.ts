@@ -2,7 +2,7 @@ import type { DatabaseSync } from 'node:sqlite';
 import {addFictionalSchedule} from './demo-data.ts';
 import {createBlackoutStore} from './blackouts.ts';
 import {createTimeOffStore} from './time-off.ts';
-import {demoEmployees,eligibilityReasons} from './demo-profiles.ts';
+import {demoEmployees,demoStaff,eligibilityReasons} from './demo-profiles.ts';
 import {isAvailable} from './availability-policy.ts';
 import {breaksSatisfied} from './break-policy.ts';
 
@@ -98,6 +98,7 @@ export function createScheduleStore(db:DatabaseSync) {
   if(id!==undefined && !db.prepare('SELECT id FROM schedule_sessions WHERE id=?').get(id)) throw new Error('Session not found.');
   if(id!==undefined){const linked=db.prepare("SELECT date,start,end,employee,client FROM staff_activities WHERE kind='supervision' AND session_id=?").all(id) as {date:string;start:string;end:string;employee:string;client:string}[];if(linked.some(a=>x.status==='canceled'||!x.rbt||a.date!==x.date||a.client!==x.client||a.employee!==x.bcba||a.start<x.start||a.end>x.end))throw Error('Remove or reschedule linked supervision before changing this appointment.');}
   ensureWeek(x.date);
+  if(x.status!=='canceled'&&!demoStaff().some(p=>p.name===x.bcba&&p.qualifications.includes('BCBA')))throw Error('Choose a qualified demo BCBA.');
   if(x.status!=='canceled'&&db.prepare('SELECT 1 FROM client_absences WHERE client=? AND start_date<=? AND end_date>=?').get(x.client,x.date,x.date))throw Error('This client has a planned absence on this date.');
   if(x.status!=='canceled'&&(timeOff.onLeave(x.bcba,x.date)||(x.rbt&&timeOff.onLeave(x.rbt,x.date))))throw new Error('This employee has approved time off on this date. Choose another employee.');
   if(x.status!=='canceled'&&blackouts.blocked({employee:x.bcba,date:x.date,start:x.start,end:x.end})) throw new Error('This BCBA has an approved availability restriction during this session. An employee-approved exemption is required.');

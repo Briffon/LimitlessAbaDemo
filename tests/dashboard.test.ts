@@ -174,7 +174,7 @@ test('day and week views, drawer, role access, and editing',async()=>{
   const editDialog=page.getByRole('dialog',{name:'Edit session'});
   assert.equal(await editDialog.getByLabel('Status').inputValue(),'coverage');
   await editDialog.getByLabel('Client',{exact:true}).fill('Fictional Revised');
-  await editDialog.getByLabel('BCBA',{exact:true}).fill('Dr. Fictional');
+  await editDialog.getByLabel('BCBA',{exact:true}).fill('Dr. Vesper Stone');
   await editDialog.getByLabel('Location',{exact:true}).fill('Demo Site');
   await editDialog.getByLabel('Assigned RBT').selectOption('Arden Vale');
   await editDialog.getByLabel('Start time').fill('19:00');
@@ -191,7 +191,7 @@ test('day and week views, drawer, role access, and editing',async()=>{
   await drawer.getByRole('button',{name:'Close calendar'}).click();
   await page.getByRole('button',{name:/Edit Fictional Revised/}).click();
   assert.equal(await editDialog.getByLabel('Client',{exact:true}).inputValue(),'Fictional Revised');
-  assert.equal(await editDialog.getByLabel('BCBA',{exact:true}).inputValue(),'Dr. Fictional');
+  assert.equal(await editDialog.getByLabel('BCBA',{exact:true}).inputValue(),'Dr. Vesper Stone');
   assert.equal(await editDialog.getByLabel('Location',{exact:true}).inputValue(),'Demo Site');
   assert.equal(await editDialog.getByLabel('Assigned RBT').inputValue(),'Arden Vale');
   assert.equal(await editDialog.getByLabel('Start time').inputValue(),'19:00');

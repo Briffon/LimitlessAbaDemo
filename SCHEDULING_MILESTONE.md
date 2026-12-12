@@ -45,3 +45,5 @@
 - Coverage approvals require a matching preview revision covering the proposal, affected weekly schedules, staff activities and scheduling policies. Preview shows gaps within the change and across affected weeks. A stale or altered proposal is rejected and must be previewed again.
 
 - New-intake opportunities now come from weekly templates and continue into later generated weeks. Batch assignment and movement intentionally modify selected occurrences rather than future template assignments.
+
+- Fictional RBT availability now has varied daytime windows as well as alternating Saturdays and approved restrictions. Supervisor association changes can be previewed individually or across a date range; the selected supervisor must hold the demo BCBA qualification.

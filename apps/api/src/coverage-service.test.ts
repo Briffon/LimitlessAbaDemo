@@ -81,3 +81,11 @@ test('approval rejects a stale or altered preview even when the target appointme
 test('preview token tracks policy changes for new appointments',()=>{
  const db=new DatabaseSync(':memory:'),store=createScheduleStore(db),svc=createCoverageService(db,store),input={date:'2026-12-12',start:'19:00',end:'20:00',rbt:null,bcba:'Dr. Elena Rivera',client:'Fictional token test',location:'North Clinic',status:'coverage' as const},preview=svc.createAppointment(input,false);svc.setWeights({...svc.weights(),deficit:7});assert.throws(()=>svc.createAppointment(input,true,preview.token),/changed/);assert.equal(store.list(input.date).some(s=>s.client===input.client),false);db.close();
 });
+
+test('a supervisor association can be changed and undone through a previewed batch',()=>{
+ const db=new DatabaseSync(':memory:'),store=createScheduleStore(db),svc=createCoverageService(db,store),before=store.list('2026-12-07').find(s=>s.rbt&&s.bcba==='Dr. Elena Rivera')!,changes=[{id:before.id,before,after:{...input(before),bcba:'Dr. Sam Patel'}}];const preview=svc.preview(changes),applied=svc.apply(changes,preview.token);assert.equal(store.list(before.date).find(s=>s.id===before.id)!.bcba,'Dr. Sam Patel');svc.undo(applied.id);assert.equal(store.list(before.date).find(s=>s.id===before.id)!.bcba,before.bcba);db.close();
+});
+
+test('supervisor associations across a day can be reassigned atomically',()=>{
+ const db=new DatabaseSync(':memory:'),store=createScheduleStore(db),svc=createCoverageService(db,store),rows=store.list('2026-12-07').filter(s=>s.date==='2026-12-07'&&s.bcba==='Dr. Elena Rivera'&&s.rbt).slice(0,2);assert.equal(rows.length,2);const changes=rows.map(before=>({id:before.id,before,after:{...input(before),bcba:'Dr. Sam Patel'}})),preview=svc.preview(changes),applied=svc.apply(changes,preview.token);assert.ok(rows.every(v=>store.list(v.date).find(x=>x.id===v.id)?.bcba==='Dr. Sam Patel'));svc.undo(applied.id);assert.ok(rows.every(v=>store.list(v.date).find(x=>x.id===v.id)?.bcba===v.bcba));db.close();
+});

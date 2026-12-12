@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {DatabaseSync} from 'node:sqlite';
-import {createScheduleStore,type Session} from './schedule.ts';
+import {addDays,createScheduleStore,type Session} from './schedule.ts';
 import {createCoverageService} from './coverage-service.ts';
 const input=(s:Session)=>({date:s.date,start:s.start,end:s.end,rbt:s.rbt,bcba:s.bcba,client:s.client,location:s.location,status:s.status});
 test('coverage batch applies atomically and can be undone',()=>{
@@ -49,4 +49,9 @@ test('partial coverage splits atomically and undo restores the original occurren
  const db=new DatabaseSync(':memory:'),store=createScheduleStore(db),svc=createCoverageService(db,store),before=store.list('2026-12-07').find(x=>x.rbt==='Maya Chen'&&x.date==='2026-12-07')!;
  const second=svc.recommendations(before.id).candidates.find(c=>c.eligible&&c.employee!==before.rbt)!.employee,input={before,splitTime:'10:00',first:before.rbt!,second};
  svc.split(input,false);assert.deepEqual(store.list(before.date).find(x=>x.id===before.id),before);const result=svc.split(input,true) as {id:number};const visits=store.list(before.date).filter(s=>s.client===before.client&&s.start>=before.start&&s.end<=before.end);assert.equal(visits.length,2);assert.equal(visits[0].end,visits[1].start);svc.undo(result.id);assert.deepEqual(store.list(before.date).find(x=>x.id===before.id),before);assert.equal(store.list(before.date).filter(s=>s.client===before.client&&s.start>=before.start&&s.end<=before.end).length,1);db.close();
+});
+
+test('moving selected recurring occurrences leaves unrelated appointments unchanged',()=>{
+ const db=new DatabaseSync(':memory:'),store=createScheduleStore(db),svc=createCoverageService(db,store),weeks=Array.from({length:5},(_,i)=>store.list(addDays('2026-12-07',7*i))),target=weeks[0].find(s=>s.rbt==='Maya Chen'&&s.date==='2026-12-07')!,rows=weeks.flat(),selected=rows.filter(s=>s.templateId===target.templateId),other=rows.find(s=>s.id!==target.id&&s.templateId!==target.templateId)!;
+ const changes=selected.map(before=>({id:before.id,before,after:{...input(before),start:'19:00',end:'21:00'}}));assert.equal(changes.length,5);const applied=svc.apply(changes);assert.deepEqual(store.list(other.date).find(s=>s.id===other.id),other);svc.undo(applied.id);assert.deepEqual(store.list(target.date).find(s=>s.id===target.id),target);db.close();
 });

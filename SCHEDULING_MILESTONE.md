@@ -16,7 +16,7 @@
 - [ ] Implement deterministic, configurable eligibility and explanations; enforce the same constraints on writes.
 - [ ] Build coverage workflow supporting appointment/day/multiday changes, splits, swaps, cancellations, intake and administrative alternatives.
 - [ ] Preview affected assignments, hours, warnings, recurrence and gaps; atomic approval, history, rollback and reset.
-- [ ] Implement all 15 reproducible scenarios with in-app instructions and resolution. Seven initial selectors exist: multi-client callout, six-hour cancellation, additional hours, three-day PTO, qualified new intake, assignment swap and partial-session split; the other scenarios remain outstanding.
+- [ ] Implement all 15 reproducible scenarios with in-app instructions and resolution. Nine initial selectors exist: multi-client callout, six-hour cancellation, additional hours, three-day PTO, qualified intake, recurring new-client services, moving matching occurrences, assignment swap and partial-session split; the other scenarios remain outstanding.
 - [ ] Add filtered operational metrics and integrate calendar/profiles.
 - [ ] Validate unit, integration, permissions, desktop/mobile and Pages; run existing tests, typecheck and builds.
 - [ ] Document results, limitations and scenario demonstrations; explicit scoped status and local commits.
@@ -26,3 +26,5 @@
 - Five-week sample is generated on demand; it is not a resettable, scenario-rich dataset. Current coverage UI does not fulfill the full scenario library or multi-appointment requirements.
 
 - Callout drafts cover one employee and up to 31 days. They do not create a leave request; aggregate constraints are rechecked during preview, and a rejected draft currently must be discarded and rebuilt. Pages browser test covers draft, preview and approval.
+
+- Recurring edits currently target up to five matching dated occurrences and do not alter the master template or future weeks.

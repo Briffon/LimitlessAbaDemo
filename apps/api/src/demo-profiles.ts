@@ -3,7 +3,7 @@ import type {CoverageClient,CoverageEmployee} from './coverage.ts';
 /** Fictional policy fixtures. Real clinics would supply verified profiles through an integration. */
 export function demoEmployees():CoverageEmployee[]{
  const partTime=new Set(['Thora Easton','Vesper Reed','Xanthe Wilder','Yarrow Frost','Zephyr Wells','Avery Brooks','Maya Chen','Jordan Ellis']);
- return users.filter(u=>u.discipline==='RBT').map((u,i)=>({name:u.name,qualifications:['RBT',...(i%3===0?['behavior-support']:[])],targetHours:partTime.has(u.name)?24:36,maxHours:partTime.has(u.name)?30:45,availableDays:[1,2,3,4,5,6],start:'00:00',end:'23:59'}));
+ return users.filter(u=>u.discipline==='RBT').map((u,i)=>({name:u.name,qualifications:['RBT',...(i%3===0?['behavior-support']:[])],contractedHours:partTime.has(u.name)?20:35,employment:partTime.has(u.name)?'part-time':'full-time',role:'RBT',targetHours:partTime.has(u.name)?24:(i%3===0?38:36),maxHours:partTime.has(u.name)?30:45,availableDays:[1,2,3,4,5,6],start:'00:00',end:'23:59'}));
 }
 export function demoClient(name:string):CoverageClient{
  if(name==='Intake: No Coverage')return {name,requiredQualifications:['RBT','specialized-intensive'],excludedEmployees:[]};

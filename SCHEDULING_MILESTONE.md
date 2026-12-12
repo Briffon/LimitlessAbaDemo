@@ -22,7 +22,7 @@
 - [ ] Document results, limitations and scenario demonstrations; explicit scoped status and local commits.
 
 ## Increment validation
-- 32 API tests passed; production and Pages builds passed. Browser suite 3/3 and static Pages browser flow passed, including coverage preview, approval and undo. Mobile navigation overflow introduced by the new tab was fixed. A five-week deterministic overlap check and coverage HTTP permission checks pass. Weekly assigned hours, uncovered appointments, canceled hours, overtime counts, employee target deficits, client assigned hours and pending-request metrics are shown; authorization utilization and administration hours are not yet modeled.
+- 32 API tests passed; production and Pages builds passed. Browser suite 3/3 and static Pages browser flow passed, including coverage preview, approval and undo. Mobile navigation overflow introduced by the new tab was fixed. A five-week deterministic overlap check and coverage HTTP permission checks pass. Weekly assigned hours, uncovered appointments, canceled hours, overtime counts, employee target deficits, client assigned hours and pending-request metrics are shown; client authorization utilization uses fictional template-derived targets; administration hours are not yet modeled.
 - Five-week sample is generated on demand; it is not a resettable, scenario-rich dataset. Current coverage UI does not fulfill the full scenario library or multi-appointment requirements.
 
 - Callout drafts cover one employee and up to 31 days. They do not create a leave request; aggregate constraints are rechecked during preview, and a rejected draft currently must be discarded and rebuilt. Pages browser test covers draft, preview and approval.

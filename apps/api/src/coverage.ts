@@ -2,8 +2,8 @@ import type {Session} from './schedule.ts';
 import {duration,mondayOf} from './schedule.ts';
 
 /** Fictional configuration. These values are demo policy, not clinical guidance. */
-export type CoverageEmployee={name:string; qualifications:string[]; targetHours:number; maxHours:number; availableDays:number[]; start:string; end:string; preferredClients?:string[]};
-export type CoverageClient={name:string; requiredQualifications:string[]; excludedEmployees:string[]; primary?:string; secondary?:string};
+export type CoverageEmployee={name:string; qualifications:string[]; targetHours:number; maxHours:number; availableDays:number[]; start:string; end:string; preferredClients?:string[];contractedHours?:number;employment?:'full-time'|'part-time';role?:string};
+export type CoverageClient={name:string; requiredQualifications:string[]; excludedEmployees:string[]; primary?:string; secondary?:string;authorizedWeeklyHours?:number;desiredWeeklyHours?:number};
 export type CoverageRequest={date:string;start:string;end:string;client:string;excludeId?:number};
 export type CoverageWeights={familiarity:number;continuity:number;deficit:number;preference:number;gap:number;overtime:number};
 export const defaultCoverageWeights:CoverageWeights={familiarity:3,continuity:5,deficit:1,preference:2,gap:1,overtime:2};

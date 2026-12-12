@@ -9,9 +9,9 @@ export function createCoverageService(db:DatabaseSync,store:Store){
  db.exec(`CREATE TABLE IF NOT EXISTS coverage_history(id INTEGER PRIMARY KEY, created_at TEXT NOT NULL, changes_json TEXT NOT NULL, undone INTEGER NOT NULL DEFAULT 0)`);
  function snapshot(date:string){return store.list(date)}
  function profiles(_sessions:Session[]):CoverageEmployee[]{return demoEmployees()}
- function client(name:string):CoverageClient{
-  const rows=store.master().filter(x=>x.client===name&&x.rbt),counts=new Map<string,number>();for(const row of rows)counts.set(row.rbt!,1+(counts.get(row.rbt!)||0));
-  const ranked=[...counts].sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0]));return {...demoClient(name),primary:ranked[0]?.[0],secondary:ranked[1]?.[0]};
+ function client(name:string,master=store.master()):CoverageClient{
+  const templates=master.filter(x=>x.client===name),rows=templates.filter(x=>x.rbt),counts=new Map<string,number>();for(const row of rows)counts.set(row.rbt!,1+(counts.get(row.rbt!)||0));
+  const ranked=[...counts].sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0]));const requested=templates.reduce((sum,row)=>sum+duration(row.start,row.end)*(row.recurrence==='weekly'?1:0.5),0)||(name==='Intake: River F.'?2:1);return {...demoClient(name),primary:ranked[0]?.[0],secondary:ranked[1]?.[0],desiredWeeklyHours:requested,authorizedWeeklyHours:Math.ceil(requested/5)*5};
  }
  function recommendations(id:number){
   const row=db.prepare('SELECT id,date,start,end,rbt,bcba,client,location,status,template_id AS templateId FROM schedule_sessions WHERE id=?').get(id) as unknown as Session|undefined;
@@ -52,9 +52,9 @@ export function createCoverageService(db:DatabaseSync,store:Store){
  function preview(changes:Change[]){return execute(changes,false)}
  function apply(changes:Change[]){return execute(changes,true) as ReturnType<typeof summary>&{id:number}}
  function metrics(date:string){
-  const visits=store.list(date),employees=demoEmployees().map(employee=>{const scheduled=visits.filter(v=>v.rbt===employee.name&&v.status!=='canceled').reduce((n,v)=>n+duration(v.start,v.end),0);return {name:employee.name,scheduled,target:employee.targetHours,max:employee.maxHours,deficit:Math.max(0,employee.targetHours-scheduled),overtime:Math.max(0,scheduled-40)}});
-  const clients=new Map<string,number>();for(const v of visits)if(v.status!=='canceled'&&v.rbt)clients.set(v.client,(clients.get(v.client)||0)+duration(v.start,v.end));
-  return {week:mondayOf(date),assignedHours:employees.reduce((n,e)=>n+e.scheduled,0),uncovered:visits.filter(v=>v.status!=='canceled'&&(!v.rbt||v.status==='coverage')).length,canceledHours:visits.filter(v=>v.status==='canceled'&&v.rbt).reduce((n,v)=>n+duration(v.start,v.end),0),employees,clients:[...clients].map(([name,hours])=>({name,hours}))};
+  const visits=store.list(date),employees=demoEmployees().map(employee=>{const scheduled=visits.filter(v=>v.rbt===employee.name&&v.status!=='canceled').reduce((n,v)=>n+duration(v.start,v.end),0);return {name:employee.name,role:employee.role,employment:employee.employment,contracted:employee.contractedHours,scheduled,target:employee.targetHours,max:employee.maxHours,deficit:Math.max(0,employee.targetHours-scheduled),overtime:Math.max(0,scheduled-40)}});
+  const master=store.master(),clients=new Map<string,number>();for(const v of visits)if(v.status!=='canceled'&&v.rbt)clients.set(v.client,(clients.get(v.client)||0)+duration(v.start,v.end));
+  return {week:mondayOf(date),assignedHours:employees.reduce((n,e)=>n+e.scheduled,0),uncovered:visits.filter(v=>v.status!=='canceled'&&(!v.rbt||v.status==='coverage')).length,canceledHours:visits.filter(v=>v.status==='canceled'&&v.rbt).reduce((n,v)=>n+duration(v.start,v.end),0),employees,clients:[...clients].map(([name,hours])=>{const profile=client(name,master);return {name,hours,authorized:profile.authorizedWeeklyHours,requested:profile.desiredWeeklyHours,primary:profile.primary,secondary:profile.secondary}})};
  }
  function split(input:{before:Session;splitTime:string;first:string;second:string},commit:boolean){
   const before=input?.before;if(!before||!input.first||!input.second||input.first===input.second||!/^([01]\d|2[0-3]):[0-5]\d$/.test(input.splitTime)||input.splitTime<=before.start||input.splitTime>=before.end||before.status==='canceled')throw Error('Choose two different employees and a split time within the appointment.');

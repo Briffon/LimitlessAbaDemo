@@ -7,7 +7,9 @@ import {createCoverageService} from './coverage-service.ts';
 import {resetDemo} from './demo-reset.ts';
 
 export function createApp(db:DatabaseSync) {
+ const isNew=!db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='master_sessions'").get();
  const store=createScheduleStore(db), coverage=createCoverageService(db,store), app=express(), sessions=new Map<string,User>();
+ if(isNew){const fresh=new DatabaseSync(':memory:');try{resetDemo(db,fresh,new Date().toISOString().slice(0,10))}finally{fresh.close()}}
  app.use(express.json({limit:'32kb'}));
  const current=(cookie:string|undefined)=>{const token=cookie?.split(';').map(x=>x.trim()).find(x=>x.startsWith('demo_session='))?.slice(13);return token?sessions.get(token):undefined};
  app.get('/api/health',(_req,res)=>res.json({ok:true,mode:'local-demo'}));

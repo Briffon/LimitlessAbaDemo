@@ -5,8 +5,6 @@ import {createScheduleStore,mondayOf} from '../../api/src/schedule.ts';
 import {createCoverageService} from '../../api/src/coverage-service.ts';
 import {resetDemo} from '../../api/src/demo-reset.ts';
 import {users,type User} from '../../api/src/accounts.ts';
-import {seedRestrictionExamples} from '../../api/src/restriction-demo.ts';
-import {seedAvailabilityDistribution} from '../../api/src/availability-demo.ts';
 
 const DB_KEY='limitless-static-demo-v1', USER_KEY='limitless-static-user';
 function adapt(db:Database):DatabaseSync{
@@ -26,7 +24,7 @@ const ready=(async()=>{
  const saved=localStorage.getItem(DB_KEY);
  const db=saved?new SQL.Database(Uint8Array.from(atob(saved),c=>c.charCodeAt(0))):new SQL.Database();
  const database=adapt(db),store=createScheduleStore(database),coverage=createCoverageService(database,store);
- if(!saved){const date=localDate();seedRestrictionExamples(database,date);seedAvailabilityDistribution(database,date)}
+ if(!saved){const fresh=new SQL.Database();try{resetDemo(database,adapt(fresh),localDate())}finally{fresh.close()}}
  function persist(){const bytes=db.export();let binary='';for(let i=0;i<bytes.length;i+=0x8000)binary+=String.fromCharCode(...bytes.subarray(i,i+0x8000));localStorage.setItem(DB_KEY,btoa(binary))}
  persist();
  return {store,coverage,persist,reset:(scenario?:'saturday'|'exception')=>{const fresh=new SQL.Database();try{resetDemo(database,adapt(fresh),localDate(),scenario)}finally{fresh.close()}}};

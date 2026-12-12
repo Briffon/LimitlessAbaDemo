@@ -28,3 +28,5 @@
 - Callout drafts cover one employee and up to 31 days. They do not create a leave request; aggregate constraints are rechecked during preview, and a rejected draft currently must be discarded and rebuilt. Pages browser test covers draft, preview and approval.
 
 - Recurring edits currently target up to five matching dated occurrences and do not alter the master template or future weeks.
+
+- Fresh local and Pages databases now initialize the five-week baseline; existing databases are preserved. Browser request-workflow tests use isolated schedules so seeded examples do not interfere.

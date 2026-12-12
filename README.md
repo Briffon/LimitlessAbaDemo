@@ -27,7 +27,7 @@ Then visit http://127.0.0.1:15173 on Windows. Press Ctrl+C in each terminal to s
 ## Using the dashboard
 
 - Sign in as admin or an employee using the demo accounts below. Move between weeks with the arrows, use **Today**, or pick a date. Admins start on the current week and employees start on today. Use the Day/Week switch to choose a view; the weekly grid lists clients and BCBAs on the left, with days across the top. Swipe across the weekly grid on smaller screens. Tap the week between the arrows to open the calendar and choose a date; use the Filters button to open the filter panel. Multiple sessions per client and day are supported.
-- The first visit to a week creates fictional dated sessions from a recurring sample, including alternating Saturdays. The template is not shown in navigation. Changes in a week affect only that dated occurrence.
+- A fresh demo initializes five fictional weeks, including alternating Saturdays, intake opportunities and a pending PTO example. Later weeks are generated from recurring templates when visited. The template is not shown in navigation. Changes in a week affect only that dated occurrence.
 - Use the filters to narrow the display; they never change saved sessions. Choose an RBT to see their hours for the entire selected week, independent of other filters. Canceled sessions do not count toward hours.
 - Use **Add session**, the plus in a client/day cell, or select a session to edit it. Save times, assignments, status and other details, or remove the occurrence. Conflicting non-canceled sessions for the same RBT are rejected. Unassigned and coverage-needed sessions are highlighted.
 - The fictional seed is scaled to about 52 clients and 38 RBTs. Most fictional weekday client visits contain two or three RBT shifts, with some afternoon-only visits. Extra demo sessions are added once without replacing existing edits. The local demo database is `demo.sqlite` in the project root and is ignored by Git. Existing legacy sample data is preserved in its original table; the date-aware schedule uses separate tables. No real data should be imported.
@@ -88,3 +88,9 @@ The existing source repository remains private. GitHub Free cannot serve Pages d
     bash scripts/publish-pages.sh
 
 This builds the static demo, clones the public repository into a temporary directory, and pushes the generated files. It does not upload the private server database.
+
+## Coverage Center (milestone in progress)
+
+Managers can preview and approve replacements, cancellations, date/time changes, partial-session splits, multi-day callouts, swaps and up to five matching weekly occurrences. History supports undo when the affected appointments have not subsequently changed. Scenarios start from a reset fictional baseline; reset removes demo schedule edits, requests and coverage history after confirmation. Existing unrelated database tables are preserved. Pages data stays in the browser.
+
+Recommendations use fictional qualifications, leave, restrictions, conflicts and maximum weekly hours plus transparent preference points. They are not clinical advice. The coverage model and scenario validation remain incomplete; see [SCHEDULING_MILESTONE.md](SCHEDULING_MILESTONE.md). Changes to matching occurrences do not update the master template beyond the selected weeks.

@@ -1,4 +1,4 @@
-import {DatabaseSync} from 'node:sqlite';
+import type {DatabaseSync} from 'node:sqlite';
 import {addDays,createScheduleStore,mondayOf} from './schedule.ts';
 import {fictionalRbtNames,fictionalBcbaNames} from './demo-data.ts';
 

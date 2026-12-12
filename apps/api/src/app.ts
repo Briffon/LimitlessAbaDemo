@@ -2,26 +2,8 @@ import express from 'express';
 import {randomBytes} from 'node:crypto';
 import {createScheduleStore, mondayOf} from './schedule.ts';
 import {DatabaseSync} from 'node:sqlite';
-import {fictionalRbtNames,fictionalBcbaNames} from './demo-data.ts';
+import {users,type User} from './accounts.ts';
 
-type User={username:string;name:string;role:'admin'|'employee';discipline?:'RBT'|'BCBA'};
-const users:User[]=[
- {username:'admin',name:'Demo Manager',role:'admin'},
- {username:'maya',name:'Maya Chen',role:'employee',discipline:'RBT'},
- {username:'jordan',name:'Jordan Ellis',role:'employee',discipline:'RBT'},
- {username:'avery',name:'Avery Brooks',role:'employee',discipline:'RBT'},
- {username:'elena',name:'Dr. Elena Rivera',role:'employee',discipline:'BCBA'},
- {username:'sam',name:'Dr. Sam Patel',role:'employee',discipline:'BCBA'}
-
-];
-for(const [names,discipline] of [[fictionalRbtNames,'RBT'],[fictionalBcbaNames,'BCBA']] as const){
- for(const name of names){
-  if(users.some(user=>user.name===name))continue;
-  const username=name.replace(/^Dr\.\s*/,'').toLowerCase().trim().replace(/\s+/g,'.');
-  if(users.some(user=>user.username===username))throw Error('Duplicate fictional demo username');
-  users.push({username,name,role:'employee',discipline});
- }
-}
 export function createApp(db:DatabaseSync) {
  const store=createScheduleStore(db), app=express(), sessions=new Map<string,User>();
  app.use(express.json({limit:'32kb'}));

@@ -1,4 +1,4 @@
-import {DatabaseSync} from 'node:sqlite';
+import type {DatabaseSync} from 'node:sqlite';
 
 // Invented names only. The workbook is never read by the application.
 const staffFirst='Arden Briar Kellan Soren Tamsin Ansel Wren Leora Hollis Elio Marlowe Orson Zadie Calla Tova Dashiell Faye Finlo Carys Oren Zora Rhea Calix Eira Amias Elowen Keir Linnea Riven'.split(' ');

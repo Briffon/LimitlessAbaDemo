@@ -74,3 +74,10 @@ The seed checks existing generated schedules, does not approve submitted request
 Choose **Time off** for specific dates, separate from recurring **Unavailability**. Employees can submit an inclusive date range and an optional fictional note. Admins see pending requests in the app, approve or deny them, and can review history. This local demo stores requests in SQLite; it does not send email or Teams notifications.
 
 An administrator must resolve existing scheduled RBT or BCBA sessions before approving a conflicting request. Approved time off blocks new assignments on those dates and causes conflicting future template assignments to be left unassigned and marked for coverage. Pending and denied requests do not change the schedule. The availability suggestions only check the recorded demo schedule, approved recurring restrictions and approved time off.
+
+
+### Public static demo
+
+The GitHub Pages build runs a fictional SQLite database entirely inside each browser. Sign-in and roles are simulated, and edits, requests and approvals are stored only on that device; they are not shared with other users or the private server. Never use real employee, client or health information. The site is public and has no production access control.
+
+Run npm run test:pages to build and test the static variant. npm run build:pages emits static files in apps/web/dist. Set PAGES_BASE to the repository path (for example, /LimitlessAbaDemo/) when deploying under another repository name. This mode does not connect to the local API or its database.

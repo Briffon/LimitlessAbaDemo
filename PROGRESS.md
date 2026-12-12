@@ -48,3 +48,9 @@ Teams, AI, Excel, production authentication and deployment remain outside this m
 - [x] Separate recurring unavailability from specific-date time-off requests.
 - [x] Employee submission, admin pending count and review, request history and SQLite persistence.
 - [x] Conflict checks before approval and enforcement in session edits, suggestions and future recurring weeks.
+
+
+## Follow-up: GitHub Pages
+
+- [x] Browser-only fictional SQLite demo with simulated sign-in and per-browser persistence.
+- [x] Test scheduling and request flows without a backend service.

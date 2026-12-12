@@ -1,4 +1,4 @@
-import {DatabaseSync} from 'node:sqlite';
+import type {DatabaseSync} from 'node:sqlite';
 import {dateOf} from './schedule.ts';
 
 type Period={employee:string;date:string;start:string;end:string};

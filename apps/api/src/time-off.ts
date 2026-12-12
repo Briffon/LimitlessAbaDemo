@@ -1,4 +1,4 @@
-import {DatabaseSync} from 'node:sqlite';
+import type {DatabaseSync} from 'node:sqlite';
 import {dateOf} from './schedule.ts';
 
 type TimeOff={id:number;employee:string;start_date:string;end_date:string;note:string;status:string};

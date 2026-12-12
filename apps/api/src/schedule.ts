@@ -1,4 +1,4 @@
-import { DatabaseSync } from 'node:sqlite';
+import type { DatabaseSync } from 'node:sqlite';
 import {addFictionalSchedule} from './demo-data.ts';
 import {createBlackoutStore} from './blackouts.ts';
 import {createTimeOffStore} from './time-off.ts';

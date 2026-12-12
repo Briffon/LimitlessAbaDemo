@@ -9,7 +9,7 @@
 ## Prioritized acceptance checklist
 - [x] Audit data, recurrence, conflicts and Pages with reproducible statistics.
 - [x] Add deterministic candidate scoring, client-overlap enforcement and initial single-appointment Coverage Center in both demo modes.
-- [x] Add atomic batch service with preview validation, stale-change detection, history and undo; UI exposes single changes only.
+- [x] Add atomic batch service with preview validation, stale-change detection, history and undo; UI supports individual changes and multi-day callout drafts.
 - [ ] Replace provisional fictional hour/qualification assumptions with comprehensive policy and profile data; enforce consistently in all editing paths.
 - [ ] Model varied fictional staff/client constraints and >=30 consecutive days with >=4 operational weeks, consistent recurring assignments and deliberate isolated scenarios.
 - [ ] Implement deterministic, configurable eligibility and explanations; enforce the same constraints on writes.
@@ -23,3 +23,5 @@
 ## Increment validation
 - 32 API tests passed; production and Pages builds passed. Browser suite 3/3 and static Pages browser flow passed, including coverage preview, approval and undo. Mobile navigation overflow introduced by the new tab was fixed. A five-week deterministic overlap check and coverage HTTP permission checks pass. Initial weekly assigned-hour, coverage-gap and pending-request metrics are shown.
 - Five-week sample is generated on demand; it is not a resettable, scenario-rich dataset. Current coverage UI does not fulfill the full scenario library or multi-appointment requirements.
+
+- Callout drafts cover one employee and up to 31 days. They do not create a leave request; aggregate constraints are rechecked during preview, and a rejected draft currently must be discarded and rebuilt. Pages browser test covers draft, preview and approval.

@@ -27,3 +27,8 @@ test('preview runs validation without mutating state',()=>{
  const valid=[{id:a.id,before:a,after:{...input(a),rbt:null,status:'coverage' as const}}];svc.preview(valid);assert.deepEqual(store.list(a.date).find(x=>x.id===a.id),a);assert.equal(svc.history().length,0);
  const invalid=[{id:a.id,before:a,after:{...input(a),start:'18:00',end:'09:00'}}];assert.throws(()=>svc.preview(invalid));assert.deepEqual(store.list(a.date).find(x=>x.id===a.id),a);db.close();
 });
+
+test('multi-appointment callout applies and rolls back as one history item',()=>{
+ const db=new DatabaseSync(':memory:'),store=createScheduleStore(db),svc=createCoverageService(db,store),rows=store.list('2026-12-07').filter(x=>x.rbt==='Maya Chen'&&x.status==='scheduled').slice(0,3);assert.equal(rows.length,3);
+ const changes=rows.map(before=>({id:before.id,before,after:{...input(before),rbt:null,status:'coverage' as const}}));const preview=svc.preview(changes);assert.equal(preview.remainingGaps,3);const applied=svc.apply(changes);assert.equal(svc.history().length,1);assert.ok(rows.every(row=>store.list(row.date).find(s=>s.id===row.id)!.rbt===null));svc.undo(applied.id);assert.ok(rows.every(row=>store.list(row.date).find(s=>s.id===row.id)!.rbt===row.rbt));db.close();
+});

@@ -1,6 +1,6 @@
 import type {DatabaseSync} from 'node:sqlite';
 import {demoEmployees,demoClient} from './demo-profiles.ts';
-import {duration,type Session,type SessionInput,type createScheduleStore} from './schedule.ts';
+import {duration,mondayOf,type Session,type SessionInput,type createScheduleStore} from './schedule.ts';
 import {recommendCoverage,type CoverageClient,type CoverageEmployee} from './coverage.ts';
 
 type Store=ReturnType<typeof createScheduleStore>;
@@ -26,7 +26,10 @@ export function createCoverageService(db:DatabaseSync,store:Store){
   const rows: Array<{before:Session;after:SessionInput}>=[];
   for(const change of changes){const current=db.prepare('SELECT id,date,start,end,rbt,bcba,client,location,status,template_id AS templateId FROM schedule_sessions WHERE id=?').get(change.id) as unknown as Session|undefined;if(!current||JSON.stringify(current)!==JSON.stringify(change.before))throw Error('The schedule changed. Refresh the preview.');rows.push({before:current,after:change.after})}
   const hours:Record<string,number>={};for(const {before,after} of rows){if(before.rbt&&before.status!=='canceled')hours[before.rbt]=(hours[before.rbt]||0)-duration(before.start,before.end);if(after.rbt&&after.status!=='canceled')hours[after.rbt]=(hours[after.rbt]||0)+duration(after.start,after.end)}
-  return {changes:rows,hours,remainingGaps:rows.filter(x=>x.after.status!=='canceled'&&!x.after.rbt).length,recurrence:'Only the selected dated occurrences change; templates and other weeks are unchanged.'};
+  const weekly=new Map<string,{employee:string;week:string;before:number;after:number;max:number}>();
+  function entry(employee:string,date:string){const week=mondayOf(date),key=employee+'|'+week;let v=weekly.get(key);if(!v){const before=store.list(week).filter(s=>s.rbt===employee&&s.status!=='canceled').reduce((n,s)=>n+duration(s.start,s.end),0);v={employee,week,before,after:before,max:demoEmployees().find(e=>e.name===employee)?.maxHours??0};weekly.set(key,v)}return v}
+  for(const {before,after} of rows){if(before.rbt&&before.status!=='canceled')entry(before.rbt,before.date).after-=duration(before.start,before.end);if(after.rbt&&after.status!=='canceled')entry(after.rbt,after.date).after+=duration(after.start,after.end)}
+  return {changes:rows,hours,weeklyHours:[...weekly.values()],remainingGaps:rows.filter(x=>x.after.status!=='canceled'&&!x.after.rbt).length,recurrence:'Only the selected dated occurrences change; templates and other weeks are unchanged.'};
  }
  function execute(changes:Change[],commit:boolean){
   const result=summary(changes);for(const c of changes)store.list(c.after.date);

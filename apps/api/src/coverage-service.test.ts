@@ -38,3 +38,9 @@ test('simultaneous appointment swaps validate against the final batch and undo a
  const a=rows.find(x=>rows.some(y=>y.id!==x.id&&y.date===x.date&&y.start===x.start&&y.end===x.end&&y.rbt!==x.rbt))!;const b=rows.find(y=>y.id!==a.id&&y.date===a.date&&y.start===a.start&&y.end===a.end&&y.rbt!==a.rbt)!;
  const changes=[{id:a.id,before:a,after:{...input(a),rbt:b.rbt}},{id:b.id,before:b,after:{...input(b),rbt:a.rbt}}];svc.preview(changes);const result=svc.apply(changes);assert.equal(store.list(a.date).find(s=>s.id===a.id)!.rbt,b.rbt);svc.undo(result.id);assert.equal(store.list(a.date).find(s=>s.id===a.id)!.rbt,a.rbt);db.close();
 });
+
+test('cancellation and a date change show weekly hour effects and undo',()=>{
+ const db=new DatabaseSync(':memory:'),store=createScheduleStore(db),svc=createCoverageService(db,store),a=store.list('2026-12-07').find(x=>x.rbt==='Maya Chen'&&x.date==='2026-12-07')!;
+ const cancel=[{id:a.id,before:a,after:{...input(a),status:'canceled' as const}}];const preview=svc.preview(cancel);assert.ok(preview.weeklyHours.find(x=>x.employee===a.rbt)!.after<preview.weeklyHours.find(x=>x.employee===a.rbt)!.before);const result=svc.apply(cancel);svc.undo(result.id);
+ const move=[{id:a.id,before:a,after:{...input(a),date:'2026-12-12',start:'18:00',end:'20:00'}}];const moved=svc.apply(move);assert.equal(store.list('2026-12-07').find(x=>x.id===a.id)!.date,'2026-12-12');svc.undo(moved.id);assert.deepEqual(store.list(a.date).find(x=>x.id===a.id),a);db.close();
+});

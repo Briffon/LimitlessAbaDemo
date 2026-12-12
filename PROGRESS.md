@@ -54,3 +54,4 @@ Teams, AI, Excel, production authentication and deployment remain outside this m
 
 - [x] Browser-only fictional SQLite demo with simulated sign-in and per-browser persistence.
 - [x] Test scheduling and request flows without a backend service.
+- [x] Publish the static-only demo on GitHub Pages while keeping the source repository private.

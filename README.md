@@ -78,6 +78,13 @@ An administrator must resolve existing scheduled RBT or BCBA sessions before app
 
 ### Public static demo
 
-The GitHub Pages build runs a fictional SQLite database entirely inside each browser. Sign-in and roles are simulated, and edits, requests and approvals are stored only on that device; they are not shared with other users or the private server. Never use real employee, client or health information. The site is public and has no production access control.
+The public demo is at https://briffon.github.io/limitless-ai-demo-pages/. The GitHub Pages build runs a fictional SQLite database entirely inside each browser. Sign-in and roles are simulated, and edits, requests and approvals are stored only on that device; they are not shared with other users or the private server. Never use real employee, client or health information. The site is public and has no production access control.
 
 Run npm run test:pages to build and test the static variant. npm run build:pages emits static files in apps/web/dist. Set PAGES_BASE to the repository path (for example, /LimitlessAbaDemo/) when deploying under another repository name. This mode does not connect to the local API or its database.
+
+
+The existing source repository remains private. GitHub Free cannot serve Pages directly from it, so the public repository Briffon/limitless-ai-demo-pages contains only the compiled static site. To publish a later update, run:
+
+    bash scripts/publish-pages.sh
+
+This builds the static demo, clones the public repository into a temporary directory, and pushes the generated files. It does not upload the private server database.

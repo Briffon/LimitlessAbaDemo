@@ -1,9 +1,10 @@
 import type {Session} from './schedule.ts';
 import {duration,mondayOf} from './schedule.ts';
+import {isAvailable} from './availability-policy.ts';
 import {breaksSatisfied} from './break-policy.ts';
 
 /** Fictional configuration. These values are demo policy, not clinical guidance. */
-export type CoverageEmployee={name:string; qualifications:string[]; targetHours:number; maxHours:number; availableDays:number[]; start:string; end:string; preferredClients?:string[];contractedHours?:number;employment?:'full-time'|'part-time';role?:string};
+export type CoverageEmployee={name:string; qualifications:string[]; targetHours:number; maxHours:number; availableDays:number[]; start:string; end:string; preferredClients?:string[];contractedHours?:number;employment?:'full-time'|'part-time';role?:string;saturdayParity?:'even'|'odd'};
 export type CoverageClient={name:string; requiredQualifications:string[]; excludedEmployees:string[]; primary?:string; secondary?:string;authorizedWeeklyHours?:number;desiredWeeklyHours?:number};
 export type CoverageRequest={date:string;start:string;end:string;client:string;excludeId?:number};
 export type CoverageWeights={familiarity:number;continuity:number;deficit:number;preference:number;gap:number;overtime:number};
@@ -19,7 +20,8 @@ export function recommendCoverage(request:CoverageRequest, employees:CoverageEmp
   const weekly=active.filter(s=>mondayOf(s.date)===week);
   const weeklyHours=weekly.reduce((n,s)=>n+duration(s.start,s.end),0),projectedHours=weeklyHours+length;
   const reasons=[...blocked(employee.name,request)];
-  if(!employee.availableDays.includes(new Date(request.date+'T00:00:00Z').getUTCDay())||request.start<employee.start||request.end>employee.end) reasons.push('Outside configured availability');
+  if(sessions.some(s=>s.status!=='canceled'&&s.id!==request.excludeId&&s.client===request.client&&s.date===request.date&&overlap(s,request)))reasons.push('Client has an overlapping appointment');
+  if(!isAvailable(employee,request.date,request.start,request.end)) reasons.push('Outside configured availability');
   if(active.some(s=>s.date===request.date&&overlap(s,request)))reasons.push('Overlapping appointment');
   if(!breaksSatisfied([...active.filter(s=>s.date===request.date),request]))reasons.push('Configured break requirement');
   if(client.excludedEmployees.includes(employee.name))reasons.push('Client-specific restriction');

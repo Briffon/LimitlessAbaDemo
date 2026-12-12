@@ -13,7 +13,7 @@
 - [ ] Replace provisional fictional hour/qualification assumptions with comprehensive policy and profile data; enforce consistently in all editing paths. A fictional intake now has specific qualification and exclusion rules shared by recommendations and schedule saves; maximum weekly hours are now enforced in both paths. A configurable code-level break policy is enforced using inferred schedule gaps; fictional break records are now reserved on the calendar, while comprehensive overtime policies remain outstanding.
 - [ ] Model varied fictional staff/client constraints and >=30 consecutive days with >=4 operational weeks, consistent recurring assignments and deliberate isolated scenarios.
 - [x] Reset owned demo tables to a reproducible five-week baseline, preserving unrelated tables, in both API and Pages; reset clears demo edits and requests after explicit confirmation.
-- [ ] Implement deterministic, configurable eligibility and explanations; enforce the same constraints on writes.
+- [ ] Complete deterministic eligibility and explanations across all workflows. Ranking weights are manager-configurable and persisted; the regular editor and Coverage Center share RBT eligibility, weekly limits, break, leave, availability and client-conflict checks. Broader clinical and policy data remains incomplete.
 - [ ] Build coverage workflow supporting appointment/day/multiday changes, splits, swaps, cancellations, intake and administrative alternatives.
 - [ ] Preview affected assignments, hours, warnings, recurrence and gaps; atomic approval, history, rollback and reset.
 - [ ] Implement all 15 reproducible scenarios with in-app instructions and resolution. All 15 themes have selectors; full end-to-end resolution coverage and richer distinctions between multiple-callout and last-minute examples remain outstanding.
@@ -32,3 +32,5 @@
 - Fresh local and Pages databases now initialize the five-week baseline; existing databases are preserved. Browser request-workflow tests use isolated schedules so seeded examples do not interfere.
 
 - Staff activities are visible in the schedule and Coverage Center; paid activities count toward weekly hours, all activities block overlapping coverage, and administrative time can be removed after preview and restored with undo. The demo seeds supervision planning, not client-linked supervision appointments.
+
+- Employees with alternating-Saturday templates now have matching availability rules in both recommendation and save paths. Existing appointment suggestions use the same RBT eligibility engine. Managers can adjust individual batch replacements and persisted ranking weights.

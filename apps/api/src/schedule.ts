@@ -3,6 +3,7 @@ import {addFictionalSchedule} from './demo-data.ts';
 import {createBlackoutStore} from './blackouts.ts';
 import {createTimeOffStore} from './time-off.ts';
 import {demoEmployees,eligibilityReasons} from './demo-profiles.ts';
+import {isAvailable} from './availability-policy.ts';
 import {breaksSatisfied} from './break-policy.ts';
 
 export type SessionInput = { date:string; start:string; end:string; rbt:string|null; bcba:string; client:string; location:string; status:'scheduled'|'coverage'|'canceled' };
@@ -98,7 +99,7 @@ export function createScheduleStore(db:DatabaseSync) {
   if(x.rbt&&x.status!=='canceled'&&blackouts.blocked({employee:x.rbt,date:x.date,start:x.start,end:x.end})) throw new Error('This employee has an approved availability restriction during this session. An employee-approved exemption is required.');
   if(x.rbt&&x.status!=='canceled'){const reasons=eligibilityReasons(x.rbt,x.client);if(reasons.length)throw Error('Employee is not eligible: '+reasons.join('; '))}
   if(x.rbt&&x.status!=='canceled'){
-   const employee=demoEmployees().find(e=>e.name===x.rbt)!;
+   const employee=demoEmployees().find(e=>e.name===x.rbt)!;if(!isAvailable(employee,x.date,x.start,x.end))throw Error('This employee is outside configured availability.');
    const week=mondayOf(x.date),visits=db.prepare("SELECT start,end FROM schedule_sessions WHERE rbt=? AND date>=? AND date<? AND status!='canceled' AND id!=?").all(x.rbt,week,addDays(week,7),id??-1) as {start:string;end:string}[];
    const activities=db.prepare("SELECT start,end,kind FROM staff_activities WHERE employee=? AND date>=? AND date<?").all(x.rbt,week,addDays(week,7)) as {start:string;end:string;kind:string}[];
    if(visits.reduce((sum,v)=>sum+duration(v.start,v.end),duration(x.start,x.end))+activities.filter(a=>a.kind!=='break').reduce((sum,a)=>sum+duration(a.start,a.end),0)>employee.maxHours)throw Error('This employee would exceed their maximum weekly hours.');

@@ -64,3 +64,8 @@ test('new appointment preview, approval and undo are transactional',()=>{
 test('remove and undo preserves the original ID and template',()=>{
  const db=new DatabaseSync(':memory:'),store=createScheduleStore(db),svc=createCoverageService(db,store),before=store.list('2026-12-07')[0];svc.deleteAppointment(before,false);assert.deepEqual(store.list(before.date).find(x=>x.id===before.id),before);const result=svc.deleteAppointment(before,true) as {id:number};assert.equal(store.list(before.date).find(x=>x.id===before.id),undefined);svc.undo(result.id);assert.deepEqual(store.list(before.date).find(x=>x.id===before.id),before);db.close();
 });
+
+test('ranking preferences persist, validate and never override hard eligibility',()=>{
+ const db=new DatabaseSync(':memory:'),store=createScheduleStore(db),svc=createCoverageService(db,store),saved=svc.setWeights({...svc.weights(),familiarity:0,deficit:20});assert.equal(saved.deficit,20);assert.equal(createCoverageService(db,store).weights().deficit,20);assert.throws(()=>svc.setWeights({...saved,deficit:21}),/0 to 20/);assert.equal(svc.weights().deficit,20);
+ const input={date:'2026-12-19',start:'19:00',end:'20:00',rbt:null,bcba:'Dr. Elena Rivera',client:'Fictional preferences',location:'North Clinic',status:'coverage' as const},visit=store.save(input);assert.equal(svc.recommendations(visit.id).candidates.find(c=>c.employee==='Arden Vale')!.eligible,false);db.close();
+});

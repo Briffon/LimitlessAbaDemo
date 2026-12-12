@@ -47,7 +47,7 @@ function App(){
  const selectDate=(date:string)=>{setFocusDate(date);setWeek(monday(date))};
  const [filters,setFilters]=useState(emptyFilters),[dark,setDark]=useState(()=>localStorage.getItem('limitless-theme')!=='light');
  const [draft,setDraft]=useState<Draft|null>(null),[editing,setEditing]=useState<number|null>(null),[error,setError]=useState(''),[formError,setFormError]=useState(''),[loading,setLoading]=useState(false),[saving,setSaving]=useState(false);
- useEffect(()=>{if(!draft||!draft.date||!draft.start||!draft.end||draft.start>=draft.end){setAvailability(null);return}let active=true;const params=new URLSearchParams({date:draft.date,start:draft.start,end:draft.end,employee:draft.rbt||'',bcba:draft.bcba,excludeId:String(editing||'')});api('/api/availability?'+params).then(result=>{if(active){setAvailability(result);setAvailabilityError('')}}).catch((e:Error)=>{if(active){setAvailability(null);setAvailabilityError(e.message)}});return()=>{active=false}},[draft?.date,draft?.start,draft?.end,draft?.rbt,draft?.bcba,editing]);
+ useEffect(()=>{if(!draft||!draft.date||!draft.start||!draft.end||draft.start>=draft.end){setAvailability(null);return}let active=true;const params=new URLSearchParams({date:draft.date,start:draft.start,end:draft.end,employee:draft.rbt||'',bcba:draft.bcba,client:draft.client,excludeId:String(editing||'')});api('/api/availability?'+params).then(result=>{if(active){setAvailability(result);setAvailabilityError('')}}).catch((e:Error)=>{if(active){setAvailability(null);setAvailabilityError(e.message)}});return()=>{active=false}},[draft?.date,draft?.start,draft?.end,draft?.rbt,draft?.bcba,draft?.client,editing]);
  useEffect(()=>{
   if(!draft)return;
   const previous=document.activeElement as HTMLElement|null;

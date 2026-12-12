@@ -96,3 +96,5 @@ Managers can preview and approve replacements, cancellations, date/time changes,
 Recommendations use fictional qualifications, leave, restrictions, conflicts and maximum weekly hours plus transparent preference points. They are not clinical advice. The coverage model and scenario validation remain incomplete; see [SCHEDULING_MILESTONE.md](SCHEDULING_MILESTONE.md). Changes to matching occurrences do not update the master template beyond the selected weeks.
 
 The demo also includes fictional administrative, lunch and supervision-planning blocks. They appear under **Staff activities in this view** on the schedule and in Coverage Center metrics. A manager can preview removal of an administrative block and undo it when restoring it remains conflict-free. Supervision planning is not a client-linked clinical supervision appointment.
+
+In Coverage Center, **Ranking preferences** controls the relative weighting of familiarity, continuity, weekly-hour deficits, preferences, schedule adjacency and overtime. These are fictional demo settings; they do not override eligibility rules. Reset restores the default weights.

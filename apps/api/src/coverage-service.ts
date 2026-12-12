@@ -1,13 +1,16 @@
 import type {DatabaseSync} from 'node:sqlite';
 import {demoEmployees,demoClient} from './demo-profiles.ts';
 import {addDays,duration,mondayOf,type Session,type SessionInput,type createScheduleStore} from './schedule.ts';
-import {recommendCoverage,type CoverageClient,type CoverageEmployee} from './coverage.ts';
+import {recommendCoverage,defaultCoverageWeights,type CoverageWeights,type CoverageClient,type CoverageEmployee} from './coverage.ts';
 import {breaksSatisfied} from './break-policy.ts';
 
 type Store=ReturnType<typeof createScheduleStore>;
 type Change={id:number;before:Session;after:SessionInput};
 export function createCoverageService(db:DatabaseSync,store:Store){
- db.exec(`CREATE TABLE IF NOT EXISTS coverage_history(id INTEGER PRIMARY KEY, created_at TEXT NOT NULL, changes_json TEXT NOT NULL, undone INTEGER NOT NULL DEFAULT 0)`);
+ db.exec(`CREATE TABLE IF NOT EXISTS coverage_history(id INTEGER PRIMARY KEY, created_at TEXT NOT NULL, changes_json TEXT NOT NULL, undone INTEGER NOT NULL DEFAULT 0); CREATE TABLE IF NOT EXISTS coverage_weights(name TEXT PRIMARY KEY,value REAL NOT NULL)`);
+ const keys=Object.keys(defaultCoverageWeights) as (keyof CoverageWeights)[];for(const key of keys)db.prepare('INSERT OR IGNORE INTO coverage_weights(name,value) VALUES(?,?)').run(key,defaultCoverageWeights[key]);
+ function weights():CoverageWeights{const result={...defaultCoverageWeights};for(const row of db.prepare('SELECT name,value FROM coverage_weights').all() as {name:keyof CoverageWeights;value:number}[])if(keys.includes(row.name))result[row.name]=row.value;return result}
+ function setWeights(input:unknown){if(!input||typeof input!=='object')throw Error('Weights are required.');const values=input as Record<string,unknown>;for(const key of keys)if(typeof values[key]!=='number'||!Number.isFinite(values[key])||Number(values[key])<0||Number(values[key])>20)throw Error('Each weight must be a number from 0 to 20.');db.exec('BEGIN IMMEDIATE');try{for(const key of keys)db.prepare('UPDATE coverage_weights SET value=? WHERE name=?').run(values[key] as number,key);db.exec('COMMIT');return weights()}catch(e){db.exec('ROLLBACK');throw e}}
  type Activity={id:number;date:string;start:string;end:string;employee:string;kind:string;label:string};
  function activities(date:string):Activity[]{const week=mondayOf(date);return db.prepare('SELECT id,date,start,end,employee,kind,label FROM staff_activities WHERE date>=? AND date<? ORDER BY date,start,id').all(week,addDays(week,7)) as unknown as Activity[]}
  function snapshot(date:string,staff=activities(date)){return [...store.list(date),...staff.filter(a=>a.kind!=='break').map(a=>({id:-a.id,date:a.date,start:a.start,end:a.end,rbt:a.employee,bcba:'',client:'',location:'',status:'scheduled' as const,templateId:null}))]}
@@ -18,11 +21,12 @@ export function createCoverageService(db:DatabaseSync,store:Store){
   const templates=master.filter(x=>x.client===name),rows=templates.filter(x=>x.rbt),counts=new Map<string,number>();for(const row of rows)counts.set(row.rbt!,1+(counts.get(row.rbt!)||0));
   const ranked=[...counts].sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0]));const requested=templates.reduce((sum,row)=>sum+duration(row.start,row.end)*(row.recurrence==='weekly'?1:0.5),0)||(name==='Intake: River F.'?2:1);return {...demoClient(name),primary:ranked[0]?.[0],secondary:ranked[1]?.[0],desiredWeeklyHours:requested,authorizedWeeklyHours:Math.ceil(requested/5)*5};
  }
+ function recommendPeriod(request:{date:string;start:string;end:string;client:string;excludeId?:number}){const staff=activities(request.date),sessions=snapshot(request.date,staff);return recommendCoverage(request,profiles(sessions),client(request.client),sessions,(employee,p)=>blocks(employee,p,staff),weights())}
  function recommendations(id:number){
   const row=db.prepare('SELECT id,date,start,end,rbt,bcba,client,location,status,template_id AS templateId FROM schedule_sessions WHERE id=?').get(id) as unknown as Session|undefined;
   if(!row)throw Error('Session not found.');
-  const staff=activities(row.date),sessions=snapshot(row.date,staff),request={date:row.date,start:row.start,end:row.end,client:row.client,excludeId:row.id};
-  const candidates=recommendCoverage(request,profiles(sessions),client(row.client),sessions,(employee,p)=>blocks(employee,p,staff));
+  const request={date:row.date,start:row.start,end:row.end,client:row.client,excludeId:row.id};
+  const candidates=recommendPeriod(request);
   return {session:row,candidates};
  }
  function summary(changes:Change[]){
@@ -44,7 +48,7 @@ export function createCoverageService(db:DatabaseSync,store:Store){
    for(const c of changes){
     if(c.after.rbt && c.after.status!=='canceled'){
      const staff=activities(c.after.date),sessions=snapshot(c.after.date,staff),request={date:c.after.date,start:c.after.start,end:c.after.end,client:c.after.client,excludeId:c.id};
-     const candidate=recommendCoverage(request,profiles(sessions),client(c.after.client),sessions,(employee,p)=>blocks(employee,p,staff)).find(x=>x.employee===c.after.rbt);
+     const candidate=recommendCoverage(request,profiles(sessions),client(c.after.client),sessions,(employee,p)=>blocks(employee,p,staff),weights()).find(x=>x.employee===c.after.rbt);
      if(!candidate||!candidate.eligible)throw Error('Employee is not eligible: '+(candidate?.reasons.join('; ')||'unknown employee'));
     }
     store.save(c.after,c.id);
@@ -131,5 +135,5 @@ export function createCoverageService(db:DatabaseSync,store:Store){
   for(const c of changes){const current=db.prepare('SELECT id,date,start,end,rbt,bcba,client,location,status,template_id AS templateId FROM schedule_sessions WHERE id=?').get(c.id) as unknown as Session|undefined;if(!current||(['date','start','end','rbt','bcba','client','location','status'] as const).some(key=>current[key]!==c.after[key]))throw Error('A changed session has since been edited; cannot undo safely.');store.list(c.before.date)}
   db.exec('BEGIN IMMEDIATE');try{for(const c of changes)db.prepare("UPDATE schedule_sessions SET status='canceled' WHERE id=?").run(c.id);for(const c of changes)store.save(c.before,c.id);db.prepare('UPDATE coverage_history SET undone=1 WHERE id=?').run(id);db.exec('COMMIT')}catch(e){db.exec('ROLLBACK');throw e}
  }
- return {recommendations,preview,apply,history,undo,metrics,split,createAppointment,deleteAppointment,activities,removeActivity};
+ return {recommendations,preview,apply,history,undo,metrics,split,createAppointment,deleteAppointment,activities,removeActivity,recommendPeriod,weights,setWeights};
 }

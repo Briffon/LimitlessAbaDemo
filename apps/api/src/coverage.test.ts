@@ -18,3 +18,7 @@ test('availability, client restrictions and approved leave exclude rather than r
 test('edited appointment is excluded from conflict and hour calculation',()=>{
  const c=recommendCoverage({...request,excludeId:1},[employee('B')],client,[visit()],()=>[])[0];assert.equal(c.eligible,true);assert.equal(c.projectedHours,3);
 });
+
+test('a conflicting client appointment excludes every candidate',()=>{
+ const clash=visit({id:8,rbt:'Other',client:client.name});const candidates=recommendCoverage(request,[employee('A'),employee('B')],client,[clash],()=>[]);assert.ok(candidates.every(c=>!c.eligible&&c.reasons.includes('Client has an overlapping appointment')));
+});

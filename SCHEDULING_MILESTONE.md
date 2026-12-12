@@ -10,7 +10,7 @@
 - [x] Audit data, recurrence, conflicts and Pages with reproducible statistics.
 - [x] Add deterministic candidate scoring, client-overlap enforcement and initial single-appointment Coverage Center in both demo modes.
 - [x] Add atomic batch service with preview validation, stale-change detection, history and undo; UI supports creation, removal, replacement, cancellation and date/time changes, partial-session splits, multi-day callout drafts and two-appointment swaps. Previews show per-week hours and overtime risk.
-- [ ] Replace provisional fictional hour/qualification assumptions with comprehensive policy and profile data; enforce consistently in all editing paths. A fictional intake now has specific qualification and exclusion rules shared by recommendations and schedule saves; maximum weekly hours are now enforced in both paths. A configurable code-level break policy is enforced using inferred schedule gaps; explicit break records and comprehensive overtime policies remain outstanding.
+- [ ] Replace provisional fictional hour/qualification assumptions with comprehensive policy and profile data; enforce consistently in all editing paths. A fictional intake now has specific qualification and exclusion rules shared by recommendations and schedule saves; maximum weekly hours are now enforced in both paths. A configurable code-level break policy is enforced using inferred schedule gaps; fictional break records are now reserved on the calendar, while comprehensive overtime policies remain outstanding.
 - [ ] Model varied fictional staff/client constraints and >=30 consecutive days with >=4 operational weeks, consistent recurring assignments and deliberate isolated scenarios.
 - [x] Reset owned demo tables to a reproducible five-week baseline, preserving unrelated tables, in both API and Pages; reset clears demo edits and requests after explicit confirmation.
 - [ ] Implement deterministic, configurable eligibility and explanations; enforce the same constraints on writes.
@@ -22,11 +22,13 @@
 - [ ] Document results, limitations and scenario demonstrations; explicit scoped status and local commits.
 
 ## Increment validation
-- 32 API tests passed; production and Pages builds passed. Browser suite 3/3 and static Pages browser flow passed, including coverage preview, approval and undo. Mobile navigation overflow introduced by the new tab was fixed. A five-week deterministic overlap check and coverage HTTP permission checks pass. Weekly assigned hours, uncovered appointments, canceled hours, overtime counts, employee target deficits, client assigned hours and pending-request metrics are shown; client authorization utilization uses fictional template-derived targets; administration hours are not yet modeled.
-- The five-week baseline is initialized on first launch and resettable; additional weeks are generated on demand. Full scenario acceptance and richer activity types remain incomplete.
+- 32 API tests passed; production and Pages builds passed. Browser suite 3/3 and static Pages browser flow passed, including coverage preview, approval and undo. Mobile navigation overflow introduced by the new tab was fixed. A five-week deterministic overlap check and coverage HTTP permission checks pass. Weekly assigned hours, uncovered appointments, canceled hours, overtime counts, employee target deficits, client assigned hours and pending-request metrics are shown; client authorization utilization uses fictional template-derived targets; staff activity totals now include fictional administration, breaks and supervision planning.
+- The five-week baseline is initialized on first launch and resettable; additional weeks are generated on demand. Full scenario acceptance, client-linked supervision and richer activity workflows remain incomplete.
 
 - Callout drafts cover up to two employees and 31 days. They do not create a leave request; aggregate constraints are rechecked during preview, and a rejected draft currently must be discarded and rebuilt. Pages browser test covers draft, preview and approval.
 
 - Recurring edits currently target up to five matching dated occurrences and do not alter the master template or future weeks.
 
 - Fresh local and Pages databases now initialize the five-week baseline; existing databases are preserved. Browser request-workflow tests use isolated schedules so seeded examples do not interfere.
+
+- Staff activities are visible in the schedule and Coverage Center; paid activities count toward weekly hours, all activities block overlapping coverage, and administrative time can be removed after preview and restored with undo. The demo seeds supervision planning, not client-linked supervision appointments.

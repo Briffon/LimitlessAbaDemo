@@ -49,6 +49,8 @@ export async function staticApi(url:string,options?:RequestInit):Promise<any>{
   if(path==='/api/demo/reset'&&method==='POST'){admin();reset(body.scenario==='saturday'?'saturday':body.scenario==='exception'?'exception':undefined);return {ok:true}}
   const recommendation=path.match(/^\/api\/coverage\/recommendations\/(\d+)$/), undo=path.match(/^\/api\/coverage\/history\/(\d+)\/undo$/);
   if(recommendation){admin();return coverage.recommendations(Number(recommendation[1]))}
+  if(path==='/api/coverage/activity/preview'&&method==='POST'){admin();return coverage.removeActivity(body.before,false)}
+  if(path==='/api/coverage/activity/apply'&&method==='POST'){admin();return coverage.removeActivity(body.before,true)}
   if(path==='/api/coverage/delete/preview'&&method==='POST'){admin();return coverage.deleteAppointment(body.before,false)}
   if(path==='/api/coverage/delete/apply'&&method==='POST'){admin();return coverage.deleteAppointment(body.before,true)}
   if(path==='/api/coverage/create/preview'&&method==='POST'){admin();return coverage.createAppointment(body,false)}
@@ -57,6 +59,7 @@ export async function staticApi(url:string,options?:RequestInit):Promise<any>{
   if(path==='/api/coverage/split/apply'&&method==='POST'){admin();return coverage.split(body,true)}
   if(path==='/api/coverage/preview'&&method==='POST'){admin();return coverage.preview(body.changes)}
   if(path==='/api/coverage/apply'&&method==='POST'){admin();return coverage.apply(body.changes)}
+  if(path==='/api/activities'){const items=coverage.activities(query.get('week')||localDate());return user.role==='admin'?items:items.filter(a=>a.employee===user.name)}
   if(path==='/api/coverage/metrics'){admin();return coverage.metrics(query.get('week')||localDate())}
   if(path==='/api/coverage/history'){admin();return coverage.history()}
   if(undo&&method==='POST'){admin();coverage.undo(Number(undo[1]));return {ok:true}}

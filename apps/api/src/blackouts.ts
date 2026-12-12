@@ -23,7 +23,7 @@ export function createBlackoutStore(db:DatabaseSync){
   const rules=db.prepare("SELECT weekdays,start,end FROM availability_restrictions WHERE employee=? AND status='approved' AND start_date<=? AND (end_date IS NULL OR end_date>=?) AND start<? AND end>?").all(p.employee,p.date,p.date,p.end,p.start) as {weekdays:string;start:string;end:string}[];
   return rules.some(b=>(JSON.parse(b.weekdays) as number[]).includes(day)&&!hasException(p,b.start>p.start?b.start:p.start,b.end<p.end?b.end:p.end));
  };
- const occupied=(p:Period,id?:number)=>!!db.prepare("SELECT 1 FROM schedule_sessions WHERE date=? AND (rbt=? OR bcba=?) AND status!='canceled' AND start<? AND end>? AND id!=? LIMIT 1").get(p.date,p.employee,p.employee,p.end,p.start,id??-1);
+ const occupied=(p:Period,id?:number)=>!!db.prepare("SELECT 1 FROM schedule_sessions WHERE date=? AND (rbt=? OR bcba=?) AND status!='canceled' AND start<? AND end>? AND id!=? LIMIT 1").get(p.date,p.employee,p.employee,p.end,p.start,id??-1)||!!db.prepare("SELECT 1 FROM staff_activities WHERE date=? AND employee=? AND start<? AND end>? LIMIT 1").get(p.date,p.employee,p.end,p.start);
  function request(input:unknown,employee:string){const p=period(input,employee);const result=db.prepare('INSERT INTO blackouts(employee,date,start,end) VALUES(?,?,?,?)').run(p.employee,p.date,p.start,p.end);return Number(result.lastInsertRowid)}
  function pending(id:number){return db.prepare("SELECT * FROM blackouts WHERE id=? AND status='pending'").get(id) as Period|undefined}
  function review(id:number,status:string){if(!['approved','denied'].includes(status))throw Error('Invalid decision.');const row=db.prepare("SELECT * FROM blackouts WHERE id=? AND status='pending'").get(id) as Period|undefined;if(!row)throw Error('Pending request not found.');if(status==='approved'&&occupied(row))throw Error('This employee already has a conflicting session. Reassign or cancel it before approving.');db.prepare('UPDATE blackouts SET status=? WHERE id=?').run(status,id)}
@@ -47,6 +47,8 @@ export function createBlackoutStore(db:DatabaseSync){
    const visits=db.prepare("SELECT date,start,end FROM schedule_sessions WHERE (rbt=? OR bcba=?) AND status!='canceled' AND date>=? AND (? IS NULL OR date<=?) AND start<? AND end>?").all(row.employee,row.employee,row.start_date,row.end_date,row.end_date,row.end,row.start) as {date:string;start:string;end:string}[];
    const clash=visits.find(v=>(JSON.parse(row.weekdays) as number[]).includes(dateOf(v.date).getUTCDay())&&!hasException({employee:row.employee,...v},row.start>v.start?row.start:v.start,row.end<v.end?row.end:v.end));
    if(clash)throw Error('Existing scheduled sessions conflict with this restriction, including '+clash.date+' '+clash.start+'–'+clash.end+'. Reassign or cancel those sessions before approving.');
+   const activities=db.prepare("SELECT date,start,end FROM staff_activities WHERE employee=? AND date>=? AND (? IS NULL OR date<=?) AND start<? AND end>?").all(row.employee,row.start_date,row.end_date,row.end_date,row.end,row.start) as {date:string;start:string;end:string}[];
+   const activity=activities.find(v=>(JSON.parse(row.weekdays) as number[]).includes(dateOf(v.date).getUTCDay())&&!hasException({employee:row.employee,...v},row.start>v.start?row.start:v.start,row.end<v.end?row.end:v.end));if(activity)throw Error('Existing staff activities conflict with this restriction, including '+activity.date+'.');
   }
   db.prepare('UPDATE availability_restrictions SET status=? WHERE id=?').run(status,id);
  }

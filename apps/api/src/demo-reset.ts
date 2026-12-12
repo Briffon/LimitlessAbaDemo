@@ -6,7 +6,7 @@ import {demoEmployees} from './demo-profiles.ts';
 import {seedAvailabilityDistribution} from './availability-demo.ts';
 
 // Only explicitly owned demo tables are reset. Legacy tables are not touched.
-const tables=['schedule_sessions','schedule_weeks','master_sessions','demo_seed_migrations','blackouts','availability_restrictions','blackout_exemptions','time_off_requests','coverage_history','demo_seed_receipts'] as const;
+const tables=['schedule_sessions','staff_activities','schedule_weeks','master_sessions','demo_seed_migrations','blackouts','availability_restrictions','blackout_exemptions','time_off_requests','coverage_history','demo_seed_receipts'] as const;
 export function resetDemo(target:DatabaseSync,fresh:DatabaseSync,date:string,scenario?:'saturday'|'exception'){
  const store=createScheduleStore(fresh);createCoverageService(fresh,store);
  seedRestrictionExamples(fresh,date);seedAvailabilityDistribution(fresh,date);
@@ -17,6 +17,11 @@ export function resetDemo(target:DatabaseSync,fresh:DatabaseSync,date:string,sce
  store.save({date:addDays(week,1),start:'19:00',end:'20:00',rbt:null,bcba:'Dr. Elena Rivera',client:'Overtime: River F.',location:'North Clinic',status:'coverage'});
  store.save({date:addDays(week,4),start:'18:00',end:'19:00',rbt:null,bcba:'Dr. Sam Patel',client:'Intake: No Coverage',location:'North Clinic',status:'coverage'});
  for(let i=0;i<5;i++)for(const day of [1,3])store.save({date:addDays(week,i*7+day),start:'17:30',end:'18:30',rbt:null,bcba:'Dr. Elena Rivera',client:'Intake: River F.',location:'North Clinic',status:'coverage'});
+ // Small, non-overlapping fictional staff activities; approved restrictions remain authoritative.
+ for(let i=0;i<5;i++){
+  const day=addDays(week,7*i),candidates=[{employee:'Thora Easton',kind:'admin',start:'18:00',end:'19:00',label:'Administrative documentation'},{employee:'Thora Easton',kind:'break',start:'14:00',end:'14:30',label:'Lunch break'},{employee:'Dr. Sam Patel',kind:'supervision',start:'18:00',end:'19:00',label:'Supervision planning'}];
+  for(const entry of candidates){const period={employee:entry.employee,date:day,start:entry.start,end:entry.end};if(!store.blackouts.occupied(period)&&!store.blackouts.blocked(period)&&!store.timeOff.onLeave(entry.employee,day))fresh.prepare('INSERT INTO staff_activities(date,start,end,employee,kind,label) VALUES(?,?,?,?,?,?)').run(day,entry.start,entry.end,entry.employee,entry.kind,entry.label)}
+ }
  if(scenario==='exception'){
   store.save({date:week,start:'19:00',end:'20:00',rbt:null,bcba:'Dr. Sam Patel',client:'Exception: Rowan F.',location:'North Clinic',status:'coverage'});
   // This is a pre-existing fictional employee-granted exception, not an automatically reviewed request.

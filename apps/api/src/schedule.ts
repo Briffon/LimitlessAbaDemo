@@ -48,7 +48,9 @@ export function createScheduleStore(db:DatabaseSync) {
  db.exec(`CREATE TABLE IF NOT EXISTS master_sessions(id INTEGER PRIMARY KEY, weekday INTEGER NOT NULL, start TEXT NOT NULL, end TEXT NOT NULL, rbt TEXT, bcba TEXT NOT NULL, client TEXT NOT NULL, location TEXT NOT NULL, recurrence TEXT NOT NULL);
  CREATE TABLE IF NOT EXISTS schedule_weeks(week TEXT PRIMARY KEY);
  CREATE TABLE IF NOT EXISTS schedule_sessions(id INTEGER PRIMARY KEY, date TEXT NOT NULL, start TEXT NOT NULL, end TEXT NOT NULL, rbt TEXT, bcba TEXT NOT NULL, client TEXT NOT NULL, location TEXT NOT NULL, status TEXT NOT NULL, template_id INTEGER);
- CREATE INDEX IF NOT EXISTS schedule_date_idx ON schedule_sessions(date);`);
+ CREATE INDEX IF NOT EXISTS schedule_date_idx ON schedule_sessions(date);
+ CREATE TABLE IF NOT EXISTS staff_activities(id INTEGER PRIMARY KEY,date TEXT NOT NULL,start TEXT NOT NULL,end TEXT NOT NULL,employee TEXT NOT NULL,kind TEXT NOT NULL,label TEXT NOT NULL);
+ CREATE INDEX IF NOT EXISTS staff_activity_date_idx ON staff_activities(date,employee);`);
  const blackouts=createBlackoutStore(db),timeOff=createTimeOffStore(db);
  if(!(db.prepare('SELECT COUNT(*) n FROM master_sessions').get() as {n:number}).n) {
   const stmt=db.prepare('INSERT INTO master_sessions(weekday,start,end,rbt,bcba,client,location,recurrence) VALUES(?,?,?,?,?,?,?,?)');
@@ -98,8 +100,10 @@ export function createScheduleStore(db:DatabaseSync) {
   if(x.rbt&&x.status!=='canceled'){
    const employee=demoEmployees().find(e=>e.name===x.rbt)!;
    const week=mondayOf(x.date),visits=db.prepare("SELECT start,end FROM schedule_sessions WHERE rbt=? AND date>=? AND date<? AND status!='canceled' AND id!=?").all(x.rbt,week,addDays(week,7),id??-1) as {start:string;end:string}[];
-   if(visits.reduce((sum,v)=>sum+duration(v.start,v.end),duration(x.start,x.end))>employee.maxHours)throw Error('This employee would exceed their maximum weekly hours.');
-   const day=db.prepare("SELECT start,end FROM schedule_sessions WHERE rbt=? AND date=? AND status!='canceled' AND id!=?").all(x.rbt,x.date,id??-1) as {start:string;end:string}[];if(!breaksSatisfied([...day,x]))throw Error('This employee needs a configured break before this appointment.');
+   const activities=db.prepare("SELECT start,end,kind FROM staff_activities WHERE employee=? AND date>=? AND date<?").all(x.rbt,week,addDays(week,7)) as {start:string;end:string;kind:string}[];
+   if(visits.reduce((sum,v)=>sum+duration(v.start,v.end),duration(x.start,x.end))+activities.filter(a=>a.kind!=='break').reduce((sum,a)=>sum+duration(a.start,a.end),0)>employee.maxHours)throw Error('This employee would exceed their maximum weekly hours.');
+   if(db.prepare("SELECT 1 FROM staff_activities WHERE employee=? AND date=? AND start<? AND end>?").get(x.rbt,x.date,x.end,x.start))throw Error('This employee has an overlapping staff activity.');
+   const day=db.prepare("SELECT start,end FROM schedule_sessions WHERE rbt=? AND date=? AND status!='canceled' AND id!=?").all(x.rbt,x.date,id??-1) as {start:string;end:string}[];const paid=db.prepare("SELECT start,end FROM staff_activities WHERE employee=? AND date=? AND kind!='break'").all(x.rbt,x.date) as {start:string;end:string}[];if(!breaksSatisfied([...day,...paid,x]))throw Error('This employee needs a configured break before this appointment.');
   }
   if(conflict(x,id)) throw new Error('This RBT already has an overlapping session on that date.');
   if(x.status!=='canceled' && db.prepare("SELECT id FROM schedule_sessions WHERE date=? AND client=? AND status!='canceled' AND start<? AND end>? AND id!=? LIMIT 1").get(x.date,x.client,x.end,x.start,id??-1)) throw new Error('This client already has an overlapping session on that date.');

@@ -23,6 +23,7 @@ export function createTimeOffStore(db:DatabaseSync){
   if(status==='approved'){
    const conflict=db.prepare("SELECT date,start,end FROM schedule_sessions WHERE (rbt=? OR bcba=?) AND status!='canceled' AND date>=? AND date<=? ORDER BY date,start LIMIT 1").get(row.employee,row.employee,row.start_date,row.end_date) as {date:string;start:string;end:string}|undefined;
    if(conflict)throw Error('Resolve existing sessions before approving time off. First conflict: '+conflict.date+' '+conflict.start+'–'+conflict.end+'.');
+   const activity=db.prepare("SELECT date,start,end FROM staff_activities WHERE employee=? AND date>=? AND date<=? ORDER BY date,start LIMIT 1").get(row.employee,row.start_date,row.end_date) as {date:string;start:string;end:string}|undefined;if(activity)throw Error('Resolve existing staff activities before approving time off. First conflict: '+activity.date+' '+activity.start+'–'+activity.end+'.');
   }
   db.prepare('UPDATE time_off_requests SET status=? WHERE id=?').run(status,id);
  }

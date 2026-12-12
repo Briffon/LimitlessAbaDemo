@@ -34,3 +34,5 @@
 - Staff activities are visible in the schedule and Coverage Center; paid activities count toward weekly hours, all activities block overlapping coverage, and administrative time can be removed after preview and restored with undo. The demo seeds supervision planning, not client-linked supervision appointments.
 
 - Employees with alternating-Saturday templates now have matching availability rules in both recommendation and save paths. Existing appointment suggestions use the same RBT eligibility engine. Managers can adjust individual batch replacements and persisted ranking weights.
+
+- The cancellation scenario now creates two fictional open opportunities and previews restoring Avery’s six hours as one batch. Fresh baselines contain a pending PTO request and a pre-existing approved fictional UTO entry; no request is automatically approved.

@@ -61,7 +61,7 @@ export async function staticApi(url:string,options?:RequestInit):Promise<any>{
   if(path==='/api/coverage/apply'&&method==='POST'){admin();return coverage.apply(body.changes)}
   if(path==='/api/activities'){const items=coverage.activities(query.get('week')||localDate());return user.role==='admin'?items:items.filter(a=>a.employee===user.name)}
   if(path==='/api/coverage/weights'){admin();return method==='PUT'?coverage.setWeights(body):coverage.weights()}
-  if(path==='/api/coverage/metrics'){admin();return coverage.metrics(query.get('week')||localDate())}
+  if(path==='/api/coverage/metrics'){admin();return coverage.metricsRange(query.get('week')||localDate(),Number(query.get('weeks')||1))}
   if(path==='/api/coverage/history'){admin();return coverage.history()}
   if(undo&&method==='POST'){admin();coverage.undo(Number(undo[1]));return {ok:true}}
   if(path==='/api/master'){admin();return store.master()}

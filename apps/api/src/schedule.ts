@@ -51,7 +51,9 @@ export function createScheduleStore(db:DatabaseSync) {
  CREATE TABLE IF NOT EXISTS schedule_sessions(id INTEGER PRIMARY KEY, date TEXT NOT NULL, start TEXT NOT NULL, end TEXT NOT NULL, rbt TEXT, bcba TEXT NOT NULL, client TEXT NOT NULL, location TEXT NOT NULL, status TEXT NOT NULL, template_id INTEGER);
  CREATE INDEX IF NOT EXISTS schedule_date_idx ON schedule_sessions(date);
  CREATE TABLE IF NOT EXISTS staff_activities(id INTEGER PRIMARY KEY,date TEXT NOT NULL,start TEXT NOT NULL,end TEXT NOT NULL,employee TEXT NOT NULL,kind TEXT NOT NULL,label TEXT NOT NULL);
- CREATE INDEX IF NOT EXISTS staff_activity_date_idx ON staff_activities(date,employee);`);
+ CREATE INDEX IF NOT EXISTS staff_activity_date_idx ON staff_activities(date,employee);
+ CREATE TABLE IF NOT EXISTS client_absences(id INTEGER PRIMARY KEY,client TEXT NOT NULL,start_date TEXT NOT NULL,end_date TEXT NOT NULL,reason TEXT NOT NULL);`);
+ const activityColumns=db.prepare('PRAGMA table_info(staff_activities)').all() as {name:string}[];if(!activityColumns.some(c=>c.name==='client'))db.exec('ALTER TABLE staff_activities ADD COLUMN client TEXT');if(!activityColumns.some(c=>c.name==='session_id'))db.exec('ALTER TABLE staff_activities ADD COLUMN session_id INTEGER');
  const blackouts=createBlackoutStore(db),timeOff=createTimeOffStore(db);
  if(!(db.prepare('SELECT COUNT(*) n FROM master_sessions').get() as {n:number}).n) {
   const stmt=db.prepare('INSERT INTO master_sessions(weekday,start,end,rbt,bcba,client,location,recurrence) VALUES(?,?,?,?,?,?,?,?)');
@@ -73,7 +75,8 @@ export function createScheduleStore(db:DatabaseSync) {
      const date=addDays(week,row.weekday);
      const rbt=row.rbt&&(timeOff.onLeave(row.rbt,date)||blackouts.blocked({employee:row.rbt,date,start:row.start,end:row.end}))?null:row.rbt;
      const bcba=timeOff.onLeave(row.bcba,date)||blackouts.blocked({employee:row.bcba,date,start:row.start,end:row.end})?'':row.bcba;
-     insert.run(date,row.start,row.end,rbt,bcba,row.client,row.location,rbt&&bcba?'scheduled':'coverage',row.id);
+     const absent=!!db.prepare('SELECT 1 FROM client_absences WHERE client=? AND start_date<=? AND end_date>=?').get(row.client,date,date);
+     insert.run(date,row.start,row.end,rbt,bcba,row.client,row.location,absent?'canceled':rbt&&bcba?'scheduled':'coverage',row.id);
     }
     db.prepare('INSERT INTO schedule_weeks(week) VALUES(?)').run(week);
    }
@@ -93,7 +96,9 @@ export function createScheduleStore(db:DatabaseSync) {
  function save(input:unknown,id?:number):Session {
   const x=validate(input);
   if(id!==undefined && !db.prepare('SELECT id FROM schedule_sessions WHERE id=?').get(id)) throw new Error('Session not found.');
+  if(id!==undefined){const linked=db.prepare("SELECT date,start,end,employee,client FROM staff_activities WHERE kind='supervision' AND session_id=?").all(id) as {date:string;start:string;end:string;employee:string;client:string}[];if(linked.some(a=>x.status==='canceled'||!x.rbt||a.date!==x.date||a.client!==x.client||a.employee!==x.bcba||a.start<x.start||a.end>x.end))throw Error('Remove or reschedule linked supervision before changing this appointment.');}
   ensureWeek(x.date);
+  if(x.status!=='canceled'&&db.prepare('SELECT 1 FROM client_absences WHERE client=? AND start_date<=? AND end_date>=?').get(x.client,x.date,x.date))throw Error('This client has a planned absence on this date.');
   if(x.status!=='canceled'&&(timeOff.onLeave(x.bcba,x.date)||(x.rbt&&timeOff.onLeave(x.rbt,x.date))))throw new Error('This employee has approved time off on this date. Choose another employee.');
   if(x.status!=='canceled'&&blackouts.blocked({employee:x.bcba,date:x.date,start:x.start,end:x.end})) throw new Error('This BCBA has an approved availability restriction during this session. An employee-approved exemption is required.');
   if(x.rbt&&x.status!=='canceled'&&blackouts.blocked({employee:x.rbt,date:x.date,start:x.start,end:x.end})) throw new Error('This employee has an approved availability restriction during this session. An employee-approved exemption is required.');
@@ -113,6 +118,6 @@ export function createScheduleStore(db:DatabaseSync) {
   else db.prepare('UPDATE schedule_sessions SET date=?,start=?,end=?,rbt=?,bcba=?,client=?,location=?,status=? WHERE id=?').run(x.date,x.start,x.end,x.rbt,x.bcba,x.client,x.location,x.status,id);
   return db.prepare('SELECT id,date,start,end,rbt,bcba,client,location,status,template_id AS templateId FROM schedule_sessions WHERE id=?').get(savedId!) as unknown as Session;
  }
- function remove(id:number){return Number(db.prepare('DELETE FROM schedule_sessions WHERE id=?').run(id).changes)>0}
+ function remove(id:number){if(db.prepare("SELECT 1 FROM staff_activities WHERE kind='supervision' AND session_id=?").get(id))throw Error('Remove linked supervision before removing this appointment.');return Number(db.prepare('DELETE FROM schedule_sessions WHERE id=?').run(id).changes)>0}
  return {master,list,save,remove,blackouts,timeOff};
 }

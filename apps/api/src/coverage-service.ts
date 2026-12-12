@@ -1,5 +1,5 @@
 import type {DatabaseSync} from 'node:sqlite';
-import {demoEmployees,demoClient} from './demo-profiles.ts';
+import {demoEmployees,demoStaff,demoClient} from './demo-profiles.ts';
 import {addDays,duration,mondayOf,type Session,type SessionInput,type createScheduleStore} from './schedule.ts';
 import {recommendCoverage,defaultCoverageWeights,type CoverageWeights,type CoverageClient,type CoverageEmployee} from './coverage.ts';
 import {breaksSatisfied} from './break-policy.ts';
@@ -11,17 +11,21 @@ export function createCoverageService(db:DatabaseSync,store:Store){
  const keys=Object.keys(defaultCoverageWeights) as (keyof CoverageWeights)[];for(const key of keys)db.prepare('INSERT OR IGNORE INTO coverage_weights(name,value) VALUES(?,?)').run(key,defaultCoverageWeights[key]);
  function weights():CoverageWeights{const result={...defaultCoverageWeights};for(const row of db.prepare('SELECT name,value FROM coverage_weights').all() as {name:keyof CoverageWeights;value:number}[])if(keys.includes(row.name))result[row.name]=row.value;return result}
  function setWeights(input:unknown){if(!input||typeof input!=='object')throw Error('Weights are required.');const values=input as Record<string,unknown>;for(const key of keys)if(typeof values[key]!=='number'||!Number.isFinite(values[key])||Number(values[key])<0||Number(values[key])>20)throw Error('Each weight must be a number from 0 to 20.');db.exec('BEGIN IMMEDIATE');try{for(const key of keys)db.prepare('UPDATE coverage_weights SET value=? WHERE name=?').run(values[key] as number,key);db.exec('COMMIT');return weights()}catch(e){db.exec('ROLLBACK');throw e}}
- type Activity={id:number;date:string;start:string;end:string;employee:string;kind:string;label:string};
- function activities(date:string):Activity[]{const week=mondayOf(date);return db.prepare('SELECT id,date,start,end,employee,kind,label FROM staff_activities WHERE date>=? AND date<? ORDER BY date,start,id').all(week,addDays(week,7)) as unknown as Activity[]}
+ type Activity={id:number;date:string;start:string;end:string;employee:string;kind:string;label:string;client:string|null;sessionId:number|null};
+ function activities(date:string):Activity[]{const week=mondayOf(date);return db.prepare('SELECT id,date,start,end,employee,kind,label,client,session_id AS sessionId FROM staff_activities WHERE date>=? AND date<? ORDER BY date,start,id').all(week,addDays(week,7)) as unknown as Activity[]}
  function snapshot(date:string,staff=activities(date)){return [...store.list(date),...staff.filter(a=>a.kind!=='break').map(a=>({id:-a.id,date:a.date,start:a.start,end:a.end,rbt:a.employee,bcba:'',client:'',location:'',status:'scheduled' as const,templateId:null}))]}
- function blocks(employee:string,p:{date:string;start:string;end:string},staff=activities(p.date)){const activity=staff.find(a=>a.employee===employee&&a.date===p.date&&a.start<p.end&&a.end>p.start);return [...(store.timeOff.onLeave(employee,p.date)?['Approved time off']:[]),...(store.blackouts.blocked({...p,employee})?['Approved availability restriction']:[]),...(activity?['Overlapping '+activity.kind+' activity']:[])]}
+ function context(date:string,staff=activities(date)){
+  const week=mondayOf(date),current=snapshot(date,staff),other=db.prepare('SELECT id,date,start,end,rbt,bcba,client,location,status,template_id AS templateId FROM schedule_sessions WHERE date>=? AND date<? AND (date<? OR date>=?)').all(addDays(week,-28),addDays(week,35),week,addDays(week,7)) as unknown as Session[];
+  return [...current,...other];
+ }
+ function blocks(employee:string,p:{date:string;start:string;end:string;client:string},staff=activities(p.date)){const activity=staff.find(a=>a.employee===employee&&a.date===p.date&&a.start<p.end&&a.end>p.start);return [...(db.prepare('SELECT 1 FROM client_absences WHERE client=? AND start_date<=? AND end_date>=?').get(p.client,p.date,p.date)?['Client has a planned absence']:[]),...(store.timeOff.onLeave(employee,p.date)?['Approved time off']:[]),...(store.blackouts.blocked({...p,employee})?['Approved availability restriction']:[]),...(activity?['Overlapping '+activity.kind+' activity']:[])]}
 
  function profiles(_sessions:Session[]):CoverageEmployee[]{return demoEmployees()}
  function client(name:string,master=store.master()):CoverageClient{
   const templates=master.filter(x=>x.client===name),rows=templates.filter(x=>x.rbt),counts=new Map<string,number>();for(const row of rows)counts.set(row.rbt!,1+(counts.get(row.rbt!)||0));
-  const ranked=[...counts].sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0]));const requested=templates.reduce((sum,row)=>sum+duration(row.start,row.end)*(row.recurrence==='weekly'?1:0.5),0)||(name==='Intake: River F.'?2:1);return {...demoClient(name),primary:ranked[0]?.[0],secondary:ranked[1]?.[0],desiredWeeklyHours:requested,authorizedWeeklyHours:Math.ceil(requested/5)*5};
+  const ranked=[...counts].sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0]));const requested=templates.reduce((sum,row)=>sum+duration(row.start,row.end)*(row.recurrence==='weekly'?1:0.5),0)||(name==='Intake: River F.'?2:1),frequency=(values:string[])=>[...new Set(values)].sort((a,b)=>values.filter(v=>v===b).length-values.filter(v=>v===a).length||a.localeCompare(b))[0];return {...demoClient(name),primary:ranked[0]?.[0],secondary:ranked[1]?.[0],desiredWeeklyHours:requested,authorizedWeeklyHours:Math.ceil(requested/5)*5,supervisingBcba:frequency(templates.map(t=>t.bcba)),preferredDays:[...new Set(templates.map(t=>t.weekday))].sort(),preferredLocation:frequency(templates.map(t=>t.location))};
  }
- function recommendPeriod(request:{date:string;start:string;end:string;client:string;excludeId?:number}){const staff=activities(request.date),sessions=snapshot(request.date,staff);return recommendCoverage(request,profiles(sessions),client(request.client),sessions,(employee,p)=>blocks(employee,p,staff),weights())}
+ function recommendPeriod(request:{date:string;start:string;end:string;client:string;excludeId?:number}){const original=request.excludeId?db.prepare('SELECT rbt,template_id AS templateId FROM schedule_sessions WHERE id=?').get(request.excludeId) as {rbt:string|null;templateId:number|null}|undefined:undefined,staff=activities(request.date),sessions=context(request.date,staff);return recommendCoverage({...request,templateId:original?.templateId,currentEmployee:original?.rbt},profiles(sessions),client(request.client),sessions,(employee,p)=>blocks(employee,p,staff),weights())}
  function recommendations(id:number){
   const row=db.prepare('SELECT id,date,start,end,rbt,bcba,client,location,status,template_id AS templateId FROM schedule_sessions WHERE id=?').get(id) as unknown as Session|undefined;
   if(!row)throw Error('Session not found.');
@@ -38,7 +42,8 @@ export function createCoverageService(db:DatabaseSync,store:Store){
   const weekly=new Map<string,{employee:string;week:string;before:number;after:number;max:number}>();
   function entry(employee:string,date:string){const week=mondayOf(date),key=employee+'|'+week;let v=weekly.get(key);if(!v){const before=snapshot(week).filter(s=>s.rbt===employee&&s.status!=='canceled').reduce((n,s)=>n+duration(s.start,s.end),0);v={employee,week,before,after:before,max:demoEmployees().find(e=>e.name===employee)?.maxHours??0};weekly.set(key,v)}return v}
   for(const {before,after} of rows){if(before.rbt&&before.status!=='canceled')entry(before.rbt,before.date).after-=duration(before.start,before.end);if(after.rbt&&after.status!=='canceled')entry(after.rbt,after.date).after+=duration(after.start,after.end)}
-  return {changes:rows,hours,weeklyHours:[...weekly.values()],remainingGaps:rows.filter(x=>x.after.status!=='canceled'&&!x.after.rbt).length,recurrence:'Only the selected dated occurrences change; templates and other weeks are unchanged.'};
+  const linkedSupervision=rows.flatMap(({before})=>activities(before.date).filter(a=>a.kind==='supervision'&&a.sessionId===before.id));
+  return {changes:rows,hours,weeklyHours:[...weekly.values()],linkedSupervision,remainingGaps:rows.filter(x=>x.after.status!=='canceled'&&!x.after.rbt).length,recurrence:'Only the selected dated occurrences change; templates and other weeks are unchanged.'};
  }
  function execute(changes:Change[],commit:boolean){
   const result=summary(changes);for(const c of changes)store.list(c.after.date);
@@ -47,7 +52,7 @@ export function createCoverageService(db:DatabaseSync,store:Store){
    for(const c of changes)db.prepare("UPDATE schedule_sessions SET status='canceled' WHERE id=?").run(c.id);
    for(const c of changes){
     if(c.after.rbt && c.after.status!=='canceled'){
-     const staff=activities(c.after.date),sessions=snapshot(c.after.date,staff),request={date:c.after.date,start:c.after.start,end:c.after.end,client:c.after.client,excludeId:c.id};
+     const staff=activities(c.after.date),sessions=context(c.after.date,staff),request={date:c.after.date,start:c.after.start,end:c.after.end,client:c.after.client,excludeId:c.id,templateId:c.before.templateId,currentEmployee:c.before.rbt};
      const candidate=recommendCoverage(request,profiles(sessions),client(c.after.client),sessions,(employee,p)=>blocks(employee,p,staff),weights()).find(x=>x.employee===c.after.rbt);
      if(!candidate||!candidate.eligible)throw Error('Employee is not eligible: '+(candidate?.reasons.join('; ')||'unknown employee'));
     }
@@ -61,18 +66,26 @@ export function createCoverageService(db:DatabaseSync,store:Store){
  function preview(changes:Change[]){return execute(changes,false)}
  function apply(changes:Change[]){return execute(changes,true) as ReturnType<typeof summary>&{id:number}}
  function metrics(date:string){
-  const visits=store.list(date),staff=activities(date),employees=demoEmployees().map(employee=>{const scheduled=visits.filter(v=>v.rbt===employee.name&&v.status!=='canceled').reduce((n,v)=>n+duration(v.start,v.end),0)+staff.filter(a=>a.employee===employee.name&&a.kind!=='break').reduce((n,a)=>n+duration(a.start,a.end),0);return {name:employee.name,role:employee.role,employment:employee.employment,contracted:employee.contractedHours,scheduled,target:employee.targetHours,max:employee.maxHours,deficit:Math.max(0,employee.targetHours-scheduled),overtime:Math.max(0,scheduled-40)}});
-  const master=store.master(),clients=new Map<string,number>();for(const v of visits)if(v.status!=='canceled'&&v.rbt)clients.set(v.client,(clients.get(v.client)||0)+duration(v.start,v.end));
+  const visits=store.list(date),staff=activities(date),employees=demoStaff().map(employee=>{const scheduled=visits.filter(v=>v.rbt===employee.name&&v.status!=='canceled').reduce((n,v)=>n+duration(v.start,v.end),0)+staff.filter(a=>a.employee===employee.name&&a.kind!=='break').reduce((n,a)=>n+duration(a.start,a.end),0);return {name:employee.name,role:employee.role,employment:employee.employment,emergencyCoverage:employee.emergencyCoverage||false,contracted:employee.contractedHours,scheduled,target:employee.targetHours,max:employee.maxHours,deficit:Math.max(0,employee.targetHours-scheduled),overtime:Math.max(0,scheduled-40)}});
+  const master=store.master(),clients=new Map<string,number>();for(const v of visits)if(v.status!=='canceled')clients.set(v.client,(clients.get(v.client)||0)+(v.rbt?duration(v.start,v.end):0));
   const directHours=visits.filter(v=>v.status!=='canceled'&&v.rbt).reduce((n,v)=>n+duration(v.start,v.end),0),totalHours=directHours+staff.filter(a=>a.kind!=='break').reduce((n,a)=>n+duration(a.start,a.end),0);
-  return {week:mondayOf(date),activities:staff,directHours,totalHours,adminHours:staff.filter(a=>a.kind==='admin').reduce((n,a)=>n+duration(a.start,a.end),0),supervisionHours:staff.filter(a=>a.kind==='supervision').reduce((n,a)=>n+duration(a.start,a.end),0),breakHours:staff.filter(a=>a.kind==='break').reduce((n,a)=>n+duration(a.start,a.end),0),assignedHours:employees.reduce((n,e)=>n+e.scheduled,0),uncovered:visits.filter(v=>v.status!=='canceled'&&(!v.rbt||v.status==='coverage')).length,canceledHours:visits.filter(v=>v.status==='canceled'&&v.rbt).reduce((n,v)=>n+duration(v.start,v.end),0),employees,clients:[...clients].map(([name,hours])=>{const profile=client(name,master);return {name,hours,authorized:profile.authorizedWeeklyHours,requested:profile.desiredWeeklyHours,primary:profile.primary,secondary:profile.secondary}})};
+  const clientAbsences=db.prepare('SELECT id,client,start_date AS startDate,end_date AS endDate,reason FROM client_absences WHERE start_date<? AND end_date>=? ORDER BY start_date,client').all(addDays(mondayOf(date),7),mondayOf(date));
+  return {week:mondayOf(date),activities:staff,clientAbsences,directHours,totalHours,adminHours:staff.filter(a=>a.kind==='admin').reduce((n,a)=>n+duration(a.start,a.end),0),supervisionHours:staff.filter(a=>a.kind==='supervision').reduce((n,a)=>n+duration(a.start,a.end),0),breakHours:staff.filter(a=>a.kind==='break').reduce((n,a)=>n+duration(a.start,a.end),0),assignedHours:employees.reduce((n,e)=>n+e.scheduled,0),uncovered:visits.filter(v=>v.status!=='canceled'&&(!v.rbt||v.status==='coverage')).length,canceledHours:visits.filter(v=>v.status==='canceled'&&v.rbt).reduce((n,v)=>n+duration(v.start,v.end),0),employees,clients:[...clients].map(([name,hours])=>{const profile=client(name,master);return {name,hours,authorized:profile.authorizedWeeklyHours,requested:profile.desiredWeeklyHours,primary:profile.primary,secondary:profile.secondary,supervisingBcba:profile.supervisingBcba,preferredDays:profile.preferredDays,preferredLocation:profile.preferredLocation}})};
+ }
+ function metricsRange(date:string,weeks:number){
+  if(!Number.isInteger(weeks)||weeks<1||weeks>5)throw Error('Choose between one and five weeks.');const periods=Array.from({length:weeks},(_,i)=>metrics(addDays(mondayOf(date),i*7))),base=periods[0];if(weeks===1)return {...base,weeks};
+  const employees=base.employees.map(e=>{const values=periods.map(p=>p.employees.find(x=>x.name===e.name)!);return {...e,scheduled:values.reduce((n,v)=>n+v.scheduled,0),contracted:values.reduce((n,v)=>n+(v.contracted||0),0),target:values.reduce((n,v)=>n+v.target,0),max:values.reduce((n,v)=>n+v.max,0),deficit:values.reduce((n,v)=>n+v.deficit,0),overtime:values.reduce((n,v)=>n+v.overtime,0)}});
+  const clients=new Map<string,(typeof base.clients)[number]>();for(const period of periods)for(const c of period.clients){const old=clients.get(c.name);if(old){old.hours+=c.hours;old.authorized=(old.authorized||0)+(c.authorized||0);old.requested=(old.requested||0)+(c.requested||0)}else clients.set(c.name,{...c})}
+  const sum=(key:'directHours'|'totalHours'|'adminHours'|'supervisionHours'|'breakHours'|'assignedHours'|'uncovered'|'canceledHours')=>periods.reduce((n,p)=>n+p[key],0);
+  return {...base,weeks,activities:periods.flatMap(p=>p.activities),clientAbsences:[...new Map(periods.flatMap(p=>p.clientAbsences).map(a=>[a.id,a])).values()],employees,clients:[...clients.values()],directHours:sum('directHours'),totalHours:sum('totalHours'),adminHours:sum('adminHours'),supervisionHours:sum('supervisionHours'),breakHours:sum('breakHours'),assignedHours:sum('assignedHours'),uncovered:sum('uncovered'),canceledHours:sum('canceledHours')};
  }
  function removeActivity(before:Activity,commit:boolean){
-  if(!before||!Number.isSafeInteger(before.id)||before.kind!=='admin')throw Error('Choose an administrative activity.');
-  const current=db.prepare('SELECT id,date,start,end,employee,kind,label FROM staff_activities WHERE id=?').get(before.id) as unknown as Activity|undefined;
+  if(!before||!Number.isSafeInteger(before.id)||!['admin','supervision'].includes(before.kind))throw Error('Choose an administrative or supervision activity.');
+  const current=db.prepare('SELECT id,date,start,end,employee,kind,label,client,session_id AS sessionId FROM staff_activities WHERE id=?').get(before.id) as unknown as Activity|undefined;
   if(!current||JSON.stringify(current)!==JSON.stringify(before))throw Error('The activity changed. Refresh the preview.');
   const original=metrics(before.date);db.exec('BEGIN IMMEDIATE');try{
    db.prepare('DELETE FROM staff_activities WHERE id=?').run(before.id);const updated=metrics(before.date),weeklyHours=updated.employees.filter(e=>e.name===before.employee).map(e=>({employee:e.name,week:updated.week,before:original.employees.find(x=>x.name===e.name)?.scheduled||0,after:e.scheduled,max:e.max}));
-   const details={before,weeklyHours,hours:{},remainingGaps:0,recurrence:'Only this dated administrative activity is removed; other activities are unchanged.'};
+   const details={before,weeklyHours,hours:{},remainingGaps:0,recurrence:'Only this dated staff activity is removed; other activities are unchanged.'};
    if(!commit){db.exec('ROLLBACK');return details}const id=Number(db.prepare('INSERT INTO coverage_history(created_at,changes_json) VALUES(?,?)').run(new Date().toISOString(),JSON.stringify({kind:'remove_activity',before})).lastInsertRowid);db.exec('COMMIT');return {...details,id};
   }catch(e){db.exec('ROLLBACK');throw e}
  }
@@ -113,11 +126,13 @@ export function createCoverageService(db:DatabaseSync,store:Store){
   if(!Array.isArray(parsed)){
    if(parsed.kind==='remove_activity'){
     const a=parsed.before;if(db.prepare('SELECT id FROM staff_activities WHERE id=?').get(a.id))throw Error('The activity ID is in use; cannot undo safely.');
-    if(store.blackouts.occupied(a)||store.blackouts.blocked(a)||store.timeOff.onLeave(a.employee,a.date))throw Error('Availability changed; cannot restore the activity safely.');
-    const employee=demoEmployees().find(e=>e.name===a.employee),week=mondayOf(a.date),paid=snapshot(week).filter(s=>s.rbt===a.employee&&s.status!=='canceled');
+    if(store.blackouts.blocked(a)||store.timeOff.onLeave(a.employee,a.date))throw Error('Availability changed; cannot restore the activity safely.');
+    if(a.kind==='supervision'){const visit=db.prepare('SELECT date,start,end,rbt,bcba,client,status FROM schedule_sessions WHERE id=?').get(a.sessionId) as {date:string;start:string;end:string;rbt:string|null;bcba:string;client:string;status:string}|undefined;if(!visit||visit.status==='canceled'||!visit.rbt||visit.date!==a.date||visit.client!==a.client||visit.bcba!==a.employee||visit.start>a.start||visit.end<a.end)throw Error('The linked appointment changed; cannot restore supervision safely.');if(db.prepare('SELECT 1 FROM staff_activities WHERE employee=? AND date=? AND start<? AND end>?').get(a.employee,a.date,a.end,a.start))throw Error('Availability changed; cannot restore the activity safely.')}
+    else if(store.blackouts.occupied(a))throw Error('Availability changed; cannot restore the activity safely.');
+    const employee=demoStaff().find(e=>e.name===a.employee),week=mondayOf(a.date),paid=snapshot(week).filter(s=>s.rbt===a.employee&&s.status!=='canceled');
     if(employee&&paid.reduce((n,s)=>n+duration(s.start,s.end),duration(a.start,a.end))>employee.maxHours)throw Error('Restoring this activity would exceed maximum weekly hours.');
     if(!breaksSatisfied([...paid.filter(s=>s.date===a.date),a]))throw Error('Restoring this activity would violate the configured break policy.');
-    db.exec('BEGIN IMMEDIATE');try{db.prepare('INSERT INTO staff_activities(id,date,start,end,employee,kind,label) VALUES(?,?,?,?,?,?,?)').run(a.id,a.date,a.start,a.end,a.employee,a.kind,a.label);db.prepare('UPDATE coverage_history SET undone=1 WHERE id=?').run(id);db.exec('COMMIT');return}catch(e){db.exec('ROLLBACK');throw e}
+    db.exec('BEGIN IMMEDIATE');try{db.prepare('INSERT INTO staff_activities(id,date,start,end,employee,kind,label,client,session_id) VALUES(?,?,?,?,?,?,?,?,?)').run(a.id,a.date,a.start,a.end,a.employee,a.kind,a.label,a.client,a.sessionId);db.prepare('UPDATE coverage_history SET undone=1 WHERE id=?').run(id);db.exec('COMMIT');return}catch(e){db.exec('ROLLBACK');throw e}
    }
    if(parsed.kind==='delete'){
     if(db.prepare('SELECT id FROM schedule_sessions WHERE id=?').get(parsed.before.id))throw Error('The deleted session ID is in use; cannot undo safely.');
@@ -135,5 +150,5 @@ export function createCoverageService(db:DatabaseSync,store:Store){
   for(const c of changes){const current=db.prepare('SELECT id,date,start,end,rbt,bcba,client,location,status,template_id AS templateId FROM schedule_sessions WHERE id=?').get(c.id) as unknown as Session|undefined;if(!current||(['date','start','end','rbt','bcba','client','location','status'] as const).some(key=>current[key]!==c.after[key]))throw Error('A changed session has since been edited; cannot undo safely.');store.list(c.before.date)}
   db.exec('BEGIN IMMEDIATE');try{for(const c of changes)db.prepare("UPDATE schedule_sessions SET status='canceled' WHERE id=?").run(c.id);for(const c of changes)store.save(c.before,c.id);db.prepare('UPDATE coverage_history SET undone=1 WHERE id=?').run(id);db.exec('COMMIT')}catch(e){db.exec('ROLLBACK');throw e}
  }
- return {recommendations,preview,apply,history,undo,metrics,split,createAppointment,deleteAppointment,activities,removeActivity,recommendPeriod,weights,setWeights};
+ return {recommendations,preview,apply,history,undo,metrics,metricsRange,split,createAppointment,deleteAppointment,activities,removeActivity,recommendPeriod,weights,setWeights};
 }

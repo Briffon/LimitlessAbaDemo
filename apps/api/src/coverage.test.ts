@@ -22,3 +22,15 @@ test('edited appointment is excluded from conflict and hour calculation',()=>{
 test('a conflicting client appointment excludes every candidate',()=>{
  const clash=visit({id:8,rbt:'Other',client:client.name});const candidates=recommendCoverage(request,[employee('A'),employee('B')],client,[clash],()=>[]);assert.ok(candidates.every(c=>!c.eligible&&c.reasons.includes('Client has an overlapping appointment')));
 });
+
+test('other weeks contribute familiarity and recurring consistency without inflating weekly hours',()=>{
+ const earlier=visit({id:9,date:'2026-11-30',rbt:'A',client:client.name,templateId:7,start:'09:00',end:'12:00'}),result=recommendCoverage({...request,templateId:7},[employee('A'),employee('B')],{...client,primary:undefined},[earlier],()=>[]),a=result.find(x=>x.employee==='A')!;assert.equal(result[0].employee,'A');assert.equal(a.weeklyHours,0);assert.ok(a.components.familiarity>0&&a.components.consistency>0);assert.match(a.reasons.join(' '),/other occurrences/);
+});
+
+test('recorded employee preferences contribute visible preference points',()=>{
+ const preferred=employee('A',{preferredClients:[client.name],preferredDays:[1]}),result=recommendCoverage(request,[preferred],client,[],()=>[])[0];assert.equal(result.components.preference,4);assert.match(result.reasons.join(' '),/scheduling preferences/);
+});
+
+test('emergency volunteers are identified only after eligibility is checked',()=>{
+ const volunteer=employee('A',{emergencyCoverage:true}),eligible=recommendCoverage(request,[volunteer],client,[],()=>[])[0],blocked=recommendCoverage(request,[volunteer],client,[],()=>['Approved time off'])[0];assert.ok(eligible.reasons.includes('Emergency coverage volunteer'));assert.equal(blocked.eligible,false);assert.equal(blocked.score,null);
+});

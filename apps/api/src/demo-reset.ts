@@ -6,7 +6,7 @@ import {demoEmployees} from './demo-profiles.ts';
 import {seedAvailabilityDistribution} from './availability-demo.ts';
 
 // Only explicitly owned demo tables are reset. Legacy tables are not touched.
-const tables=['schedule_sessions','staff_activities','schedule_weeks','master_sessions','demo_seed_migrations','blackouts','availability_restrictions','blackout_exemptions','time_off_requests','coverage_history','coverage_weights','demo_seed_receipts'] as const;
+const tables=['schedule_sessions','staff_activities','client_absences','schedule_weeks','master_sessions','demo_seed_migrations','blackouts','availability_restrictions','blackout_exemptions','time_off_requests','coverage_history','coverage_weights','demo_seed_receipts'] as const;
 export function resetDemo(target:DatabaseSync,fresh:DatabaseSync,date:string,scenario?:'saturday'|'exception'){
  const store=createScheduleStore(fresh);createCoverageService(fresh,store);
  seedRestrictionExamples(fresh,date);seedAvailabilityDistribution(fresh,date);
@@ -19,10 +19,21 @@ export function resetDemo(target:DatabaseSync,fresh:DatabaseSync,date:string,sce
  store.save({date:addDays(week,1),start:'19:00',end:'20:00',rbt:null,bcba:'Dr. Elena Rivera',client:'Overtime: River F.',location:'North Clinic',status:'coverage'});
  store.save({date:addDays(week,4),start:'18:00',end:'19:00',rbt:null,bcba:'Dr. Sam Patel',client:'Intake: No Coverage',location:'North Clinic',status:'coverage'});
  for(let i=0;i<5;i++)for(const day of [1,3])store.save({date:addDays(week,i*7+day),start:'17:30',end:'18:30',rbt:null,bcba:'Dr. Elena Rivera',client:'Intake: River F.',location:'North Clinic',status:'coverage'});
+ // Planned fictional client absence: cancel that client's dated visits, preserving their assignments for lost-hour metrics.
+ const absentDate=addDays(week,31),absentVisit=store.list(absentDate).find(v=>v.date===absentDate&&v.rbt&& !['Maya Chen','Avery Brooks','Jordan Ellis','Briar Bellwood','Kellan Ames'].includes(v.rbt));
+ if(absentVisit){fresh.prepare('INSERT INTO client_absences(client,start_date,end_date,reason) VALUES(?,?,?,?)').run(absentVisit.client,absentDate,absentDate,'Planned fictional client absence');for(const visit of store.list(absentDate).filter(v=>v.date===absentDate&&v.client===absentVisit.client&&v.status!=='canceled'))store.save({...visit,status:'canceled'},visit.id)}
  // Small, non-overlapping fictional staff activities; approved restrictions remain authoritative.
  for(let i=0;i<5;i++){
-  const day=addDays(week,7*i),candidates=[{employee:'Thora Easton',kind:'admin',start:'18:00',end:'19:00',label:'Administrative documentation'},{employee:'Thora Easton',kind:'break',start:'14:00',end:'14:30',label:'Lunch break'},{employee:'Dr. Sam Patel',kind:'supervision',start:'18:00',end:'19:00',label:'Supervision planning'}];
+  const day=addDays(week,7*i),candidates=[{employee:'Quinn Ellis',kind:'admin',start:'08:00',end:'12:00',label:'Scheduling coordination'},{employee:'Thora Easton',kind:'admin',start:'18:00',end:'19:00',label:'Administrative documentation'},{employee:'Thora Easton',kind:'break',start:'14:00',end:'14:30',label:'Lunch break'},{employee:'Dr. Sam Patel',kind:'supervision',start:'18:00',end:'19:00',label:'Supervision planning'}];
   for(const entry of candidates){const period={employee:entry.employee,date:day,start:entry.start,end:entry.end};if(!store.blackouts.occupied(period)&&!store.blackouts.blocked(period)&&!store.timeOff.onLeave(entry.employee,day))fresh.prepare('INSERT INTO staff_activities(date,start,end,employee,kind,label) VALUES(?,?,?,?,?,?)').run(day,entry.start,entry.end,entry.employee,entry.kind,entry.label)}
+ }
+ // A BCBA may supervise a direct visit at the same time; the event links to that specific compatible session.
+ for(let i=0;i<5;i++){
+  const visits=store.list(addDays(week,7*i)).filter(v=>v.rbt&&v.status==='scheduled');
+  for(const visit of visits){const [h,m]=visit.start.split(':').map(Number),minutes=h*60+m+30,end=String(Math.floor(minutes/60)).padStart(2,'0')+':'+String(minutes%60).padStart(2,'0');if(end>visit.end)continue;
+   const period={employee:visit.bcba,date:visit.date,start:visit.start,end};if(store.blackouts.blocked(period)||store.timeOff.onLeave(visit.bcba,visit.date)||fresh.prepare('SELECT 1 FROM staff_activities WHERE employee=? AND date=? AND start<? AND end>?').get(visit.bcba,visit.date,end,visit.start))continue;
+   fresh.prepare('INSERT INTO staff_activities(date,start,end,employee,kind,label,client,session_id) VALUES(?,?,?,?,?,?,?,?)').run(visit.date,visit.start,end,visit.bcba,'supervision','Client supervision',visit.client,visit.id);break;
+  }
  }
  if(scenario==='exception'){
   store.save({date:week,start:'19:00',end:'20:00',rbt:null,bcba:'Dr. Sam Patel',client:'Exception: Rowan F.',location:'North Clinic',status:'coverage'});

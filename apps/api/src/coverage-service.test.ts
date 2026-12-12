@@ -69,3 +69,7 @@ test('ranking preferences persist, validate and never override hard eligibility'
  const db=new DatabaseSync(':memory:'),store=createScheduleStore(db),svc=createCoverageService(db,store),saved=svc.setWeights({...svc.weights(),familiarity:0,deficit:20});assert.equal(saved.deficit,20);assert.equal(createCoverageService(db,store).weights().deficit,20);assert.throws(()=>svc.setWeights({...saved,deficit:21}),/0 to 20/);assert.equal(svc.weights().deficit,20);
  const input={date:'2026-12-19',start:'19:00',end:'20:00',rbt:null,bcba:'Dr. Elena Rivera',client:'Fictional preferences',location:'North Clinic',status:'coverage' as const},visit=store.save(input);assert.equal(svc.recommendations(visit.id).candidates.find(c=>c.employee==='Arden Vale')!.eligible,false);db.close();
 });
+
+test('multiweek metrics sum individual weeks without treating the period as one overtime week',()=>{
+ const db=new DatabaseSync(':memory:'),store=createScheduleStore(db),svc=createCoverageService(db,store),weeks=Array.from({length:4},(_,i)=>svc.metrics(addDays('2026-12-07',i*7))),total=svc.metricsRange('2026-12-07',4);assert.equal(total.weeks,4);assert.equal(total.directHours,weeks.reduce((n,w)=>n+w.directHours,0));assert.equal(total.uncovered,weeks.reduce((n,w)=>n+w.uncovered,0));const employee=total.employees[0];assert.equal(employee.overtime,weeks.reduce((n,w)=>n+w.employees[0].overtime,0));assert.throws(()=>svc.metricsRange('2026-12-07',6));db.close();
+});

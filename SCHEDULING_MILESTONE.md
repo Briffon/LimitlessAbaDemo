@@ -16,14 +16,14 @@
 - [ ] Complete deterministic eligibility and explanations across all workflows. Ranking weights are manager-configurable and persisted; the regular editor and Coverage Center share RBT eligibility, weekly limits, break, leave, availability and client-conflict checks. Broader clinical and policy data remains incomplete.
 - [ ] Build coverage workflow supporting appointment/day/multiday changes, splits, swaps, cancellations, intake and administrative alternatives.
 - [ ] Preview affected assignments, hours, warnings, recurrence and gaps; atomic approval, history, rollback and reset.
-- [ ] Implement all 15 reproducible scenarios with in-app instructions and resolution. All 15 themes have selectors; full end-to-end resolution coverage and richer distinctions between multiple-callout and last-minute examples remain outstanding.
+- [ ] Implement all 15 reproducible scenarios with in-app instructions and resolution. All 15 themes have selectors; Pages browser tests exercise the selector flows, including a distinct three-employee last-minute reassignment; broader acceptance review remains outstanding.
 - [ ] Add filtered operational metrics and integrate calendar/profiles.
 - [ ] Validate unit, integration, permissions, desktop/mobile and Pages; run existing tests, typecheck and builds.
 - [ ] Document results, limitations and scenario demonstrations; explicit scoped status and local commits.
 
 ## Increment validation
-- 32 API tests passed; production and Pages builds passed. Browser suite 3/3 and static Pages browser flow passed, including coverage preview, approval and undo. Mobile navigation overflow introduced by the new tab was fixed. A five-week deterministic overlap check and coverage HTTP permission checks pass. Weekly assigned hours, uncovered appointments, canceled hours, overtime counts, employee target deficits, client assigned hours and pending-request metrics are shown; client authorization utilization uses fictional template-derived targets; staff activity totals now include fictional administration, breaks and supervision planning.
-- The five-week baseline is initialized on first launch and resettable; additional weeks are generated on demand. Full scenario acceptance, client-linked supervision and richer activity workflows remain incomplete.
+- 60 API tests passed; production and Pages builds passed. Browser suite 3/3 and static Pages browser flow passed, including coverage preview, approval and undo. Mobile navigation overflow introduced by the new tab was fixed. A five-week deterministic overlap check and coverage HTTP permission checks pass. Weekly assigned hours, uncovered appointments, canceled hours, overtime counts, employee target deficits, client assigned hours and pending-request metrics are shown; client authorization utilization uses fictional template-derived targets; staff activity totals now include fictional administration, breaks and supervision planning.
+- The five-week baseline is initialized on first launch and resettable; additional weeks are generated on demand. Full scenario acceptance and richer activity workflows remain incomplete.
 
 - Callout drafts cover up to two employees and 31 days. They do not create a leave request; aggregate constraints are rechecked during preview, and a rejected draft currently must be discarded and rebuilt. Pages browser test covers draft, preview and approval.
 
@@ -31,8 +31,11 @@
 
 - Fresh local and Pages databases now initialize the five-week baseline; existing databases are preserved. Browser request-workflow tests use isolated schedules so seeded examples do not interfere.
 
-- Staff activities are visible in the schedule and Coverage Center; paid activities count toward weekly hours, all activities block overlapping coverage, and administrative time can be removed after preview and restored with undo. The demo seeds supervision planning, not client-linked supervision appointments.
+- Staff activities are visible in the schedule and Coverage Center; paid activities count toward weekly hours, all activities block overlapping coverage, and administrative time can be removed after preview and restored with undo. The demo seeds supervision planning and client-linked supervision appointments. Incompatible edits to a linked visit are blocked until the supervision record is resolved; managers can preview its removal and restore it when safe.
 
 - Employees with alternating-Saturday templates now have matching availability rules in both recommendation and save paths. Existing appointment suggestions use the same RBT eligibility engine. Managers can adjust individual batch replacements and persisted ranking weights.
 
 - The cancellation scenario now creates two fictional open opportunities and previews restoring Avery’s six hours as one batch. Fresh baselines contain a pending PTO request and a pre-existing approved fictional UTO entry; no request is automatically approved.
+
+- Reference baseline anchored 2026-12-07: 35 days, 2,077 direct-session occurrences, 55 fictional clients, 44 modeled staff (38 RBTs, five BCBAs and one coordinator), 69 uncovered and two canceled visits, 10 administrative blocks, five breaks, 10 supervision/planning blocks (five linked to visits), one planned client absence, one approved UTO, one pending PTO and 11 recurring restrictions. The sample has no overlapping RBT or incompatible client visits; compatible BCBA supervision may overlap its linked direct visit.
+- All 15 scenario themes have scripted Pages flows, with the no-valid-therapist case verified as an uncovered request. The late-change scenario is a distinct three-employee reassignment. Further review against the full milestone remains required.

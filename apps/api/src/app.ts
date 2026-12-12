@@ -64,13 +64,13 @@ export function createApp(db:DatabaseSync) {
  app.get('/api/activities',(req,res)=>{try{const user=current(req.headers.cookie)!,rows=coverage.activities(String(req.query.week||new Date().toISOString().slice(0,10)));res.json(user.role==='admin'?rows:rows.filter(a=>a.employee===user.name))}catch(e){res.status(400).json({error:(e as Error).message})}});
  app.get('/api/coverage/weights',admin,(_req,res)=>res.json(coverage.weights()));
  app.put('/api/coverage/weights',admin,(req,res)=>{try{res.json(coverage.setWeights(req.body))}catch(e){res.status(400).json({error:(e as Error).message})}});
- app.get('/api/coverage/metrics',admin,(req,res)=>{try{res.json(coverage.metrics(String(req.query.week||new Date().toISOString().slice(0,10))))}catch(e){res.status(400).json({error:(e as Error).message})}});
+ app.get('/api/coverage/metrics',admin,(req,res)=>{try{res.json(coverage.metricsRange(String(req.query.week||new Date().toISOString().slice(0,10)),Number(req.query.weeks||1)))}catch(e){res.status(400).json({error:(e as Error).message})}});
  app.get('/api/coverage/history',admin,(_req,res)=>res.json(coverage.history()));
  app.post('/api/coverage/history/:id/undo',admin,(req,res)=>{try{coverage.undo(Number(req.params.id));res.json({ok:true})}catch(e){res.status(400).json({error:(e as Error).message})}});
  app.get('/api/master',admin,(_req,res)=>res.json(store.master()));
  app.get('/api/sessions',(req,res)=>{try{const date=String(req.query.week||new Date().toISOString().slice(0,10));const user=current(req.headers.cookie)!;const list=store.list(date);res.json({week:mondayOf(date),sessions:user.role==='admin'?list:list.filter(x=>x.rbt===user.name||x.bcba===user.name)});}catch(e){res.status(400).json({error:(e as Error).message})}});
  app.post('/api/sessions',admin,(req,res)=>{try{res.status(201).json(store.save(req.body));}catch(e){res.status(400).json({error:(e as Error).message})}});
  app.put('/api/sessions/:id',admin,(req,res)=>{try{const id=Number(req.params.id);if(!Number.isSafeInteger(id)||id<1)throw Error('Invalid session ID.');res.json(store.save(req.body,id));}catch(e){res.status(400).json({error:(e as Error).message})}});
- app.delete('/api/sessions/:id',admin,(req,res)=>{const id=Number(req.params.id);if(!Number.isSafeInteger(id)||id<1)return res.status(400).json({error:'Invalid session ID.'});if(!store.remove(id))return res.status(404).json({error:'Session not found.'});return res.status(204).end()});
+ app.delete('/api/sessions/:id',admin,(req,res)=>{const id=Number(req.params.id);if(!Number.isSafeInteger(id)||id<1)return res.status(400).json({error:'Invalid session ID.'});try{if(!store.remove(id))return res.status(404).json({error:'Session not found.'});return res.status(204).end()}catch(e){return res.status(400).json({error:(e as Error).message})}});
  return app;
 }

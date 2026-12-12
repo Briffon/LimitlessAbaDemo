@@ -6,7 +6,7 @@ import type {Session} from './schedule.ts';
 test('coverage routes require management and validate a preview before applying',async()=>{
  const db=new DatabaseSync(':memory:'),server=createApp(db).listen(0,'127.0.0.1');await new Promise<void>(r=>server.once('listening',r));const address=server.address();if(!address||typeof address==='string')throw Error('Missing address');const base='http://127.0.0.1:'+address.port;
  const login=async(username:string)=>{const r=await fetch(base+'/api/login',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({username,password:'demo123'})});return r.headers.get('set-cookie')!.split(';')[0]};
- try{const admin=await login('admin'),employee=await login('maya');const rows=((await (await fetch(base+'/api/sessions?week=2026-12-07',{headers:{cookie:admin}})).json()) as {sessions:Session[]}).sessions;const row=rows.find(s=>s.rbt)!;
+ try{const admin=await login('admin'),employee=await login('maya');const rows=((await (await fetch(base+'/api/sessions?week=2026-12-07',{headers:{cookie:admin}})).json()) as {sessions:Session[]}).sessions;const row=rows.find(s=>s.rbt&&!db.prepare("SELECT 1 FROM staff_activities WHERE session_id=?").get(s.id))!;
   for(const route of ['/api/coverage/recommendations/'+row.id,'/api/coverage/history'])assert.equal((await fetch(base+route,{headers:{cookie:employee}})).status,403);
   assert.equal((await fetch(base+'/api/coverage/split/apply',{method:'POST',headers:{cookie:employee,'content-type':'application/json'},body:'{}'})).status,403);
   assert.equal((await fetch(base+'/api/demo/reset',{method:'POST',headers:{cookie:employee}})).status,403);

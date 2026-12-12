@@ -3,6 +3,7 @@ import {fictionalRbtNames,fictionalBcbaNames} from './demo-data.ts';
 export type User={username:string;name:string;role:'admin'|'employee';discipline?:'RBT'|'BCBA'};
 export const users:User[]=[
  {username:'admin',name:'Demo Manager',role:'admin'},
+ {username:'quinn',name:'Quinn Ellis',role:'admin'},
  {username:'maya',name:'Maya Chen',role:'employee',discipline:'RBT'},
  {username:'jordan',name:'Jordan Ellis',role:'employee',discipline:'RBT'},
  {username:'avery',name:'Avery Brooks',role:'employee',discipline:'RBT'},

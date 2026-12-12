@@ -10,6 +10,8 @@ export function resetDemo(target:DatabaseSync,fresh:DatabaseSync,date:string){
  const store=createScheduleStore(fresh);createCoverageService(fresh,store);
  seedRestrictionExamples(fresh,date);seedAvailabilityDistribution(fresh,date);
  const week=mondayOf(date);for(let i=0;i<5;i++)store.list(addDays(week,7*i));
+ // Fictional new intake: explicit unassigned opportunities, not conflicting baseline assignments.
+ for(let i=0;i<5;i++)for(const day of [1,3])store.save({date:addDays(week,i*7+day),start:'17:30',end:'18:30',rbt:null,bcba:'Dr. Elena Rivera',client:'Intake: River F.',location:'North Clinic',status:'coverage'});
  target.exec('CREATE TABLE IF NOT EXISTS demo_seed_receipts (name TEXT PRIMARY KEY)');
  target.exec('BEGIN IMMEDIATE');
  try{

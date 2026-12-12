@@ -29,6 +29,11 @@ test('employees and managers review blackouts and employee-approved exemptions',
   await page.getByRole('button',{name:/^Choose week:/}).click();await page.getByRole('dialog',{name:'Calendar'}).getByLabel('Go to date').fill('2028-01-03');await page.getByRole('button',{name:'Close calendar'}).click();
   await page.getByRole('button',{name:/^Filters/}).click();await page.getByRole('dialog',{name:'Filters'}).getByLabel('RBT',{exact:true}).selectOption('Maya Chen');await page.getByRole('button',{name:'Done'}).click();
   await page.getByText('Unavailability this week').waitFor();assert.match(await page.locator('.weekly-rbt-summary .filtered-blackouts').innerText(),/Every Mon.*7:00p.*8:00p/);
+  await page.getByRole('button',{name:'Previous week'}).click();
+  await page.getByText('No unavailable days this week.').waitFor();
+  assert.match(await page.locator('.weekly-rbt-summary .filtered-blackouts').innerText(),/Next Mon, Jan 3, 2028.*Every Mon.*7:00p.*8:00p.*Effective Jan 3, 2028/);
+  await page.getByRole('button',{name:'Next week'}).click();
+  await page.getByText('No unavailable days this week.').waitFor({state:'hidden'});
   assert.ok(await page.locator('.weekly-rbt-summary .weekly-total-value').isVisible());
   for(const width of [320,390,800,1440]){await page.setViewportSize({width,height:844});const sizes=await page.evaluate(()=>({width:document.documentElement.scrollWidth,viewport:innerWidth}));assert.ok(sizes.width<=sizes.viewport+1,JSON.stringify(sizes));assert.ok(await page.locator('.weekly-rbt-summary .filtered-blackouts').isVisible())}
   await page.setViewportSize({width:390,height:844});

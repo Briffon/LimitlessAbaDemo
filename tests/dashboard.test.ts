@@ -44,7 +44,14 @@ test('day and week views, drawer, role access, and editing',async()=>{
   await page.setViewportSize({width:390,height:844});
   await page.getByRole('button',{name:'Day',exact:true}).click();
   assert.equal(await page.getByRole('dialog',{name:'Calendar'}).count(),0);
-  assert.equal(await page.getByLabel('RBT',{exact:true}).isVisible(),true);
+  assert.equal(await page.getByRole('button',{name:/^Filters/}).isVisible(),true);
+  assert.equal(await page.getByLabel('RBT',{exact:true}).count(),0);
+  await page.getByRole('button',{name:/^Filters/}).click();
+  const filtersDialog=page.getByRole('dialog',{name:'Filters'});
+  assert.equal(await filtersDialog.getByLabel('RBT',{exact:true}).isVisible(),true);
+  await page.keyboard.press('Escape');
+  assert.equal(await page.getByRole('dialog',{name:'Filters'}).count(),0);
+  assert.equal(await page.getByRole('button',{name:/^Filters/}).evaluate(el=>el===document.activeElement),true);
   const today=await page.evaluate(()=>{const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')});
   const heading=page.locator('.client-day-heading');
   await heading.waitFor();assert.equal(await heading.count(),1);
@@ -93,7 +100,10 @@ test('day and week views, drawer, role access, and editing',async()=>{
   await page.getByRole('button',{name:'Next week'}).click();
   await page.getByRole('button',{name:'Previous week'}).click();
   await page.getByRole('button',{name:'Day',exact:true}).click();
-  await page.getByLabel('RBT',{exact:true}).selectOption('Maya Chen');
+  await page.getByRole('button',{name:/^Filters/}).click();
+  await filtersDialog.getByLabel('RBT',{exact:true}).selectOption('Maya Chen');
+  await filtersDialog.getByRole('button',{name:'Done'}).click();
+  assert.match(await page.getByRole('button',{name:/^Filters/}).innerText(),/1/);
   const weeklyTotal=async(week:string)=>{
    const data=await page.evaluate(async w=>(await fetch('/api/sessions?week='+w)).json(),week) as {sessions:{rbt:string|null;status:string;start:string;end:string}[]};
    const m=(v:string)=>Number(v.slice(0,2))*60+Number(v.slice(3));
@@ -105,9 +115,27 @@ test('day and week views, drawer, role access, and editing',async()=>{
   assert.match(await page.locator('.weekly-rbt-summary').innerText(),/Jan 5/);
   if(process.env.DEMO_SCREENSHOT)await page.screenshot({path:process.env.DEMO_SCREENSHOT+'.hours.png'});
   assert.equal(await page.locator('.client-session').count(),1);
-  await page.getByLabel('Location',{exact:true}).selectOption('South Clinic');
+  await page.getByRole('button',{name:/^Filters/}).click();
+  await filtersDialog.getByLabel('BCBA',{exact:true}).selectOption('Dr. Elena Rivera');
+  await filtersDialog.getByLabel('Client',{exact:true}).selectOption('Oliver W.');
+  await filtersDialog.getByLabel('Location',{exact:true}).selectOption('North Clinic');
+  await filtersDialog.getByLabel('Day of week').selectOption('0');
+  await filtersDialog.getByLabel('Assignment status').selectOption('assigned');
+  await filtersDialog.getByRole('button',{name:'Done'}).click();
+  assert.match(await page.getByRole('button',{name:/^Filters/}).innerText(),/6/);
   assert.equal(await page.locator('.weekly-total-value').innerText(),firstTotal+' hours');
-  await page.getByLabel('Location',{exact:true}).selectOption('');
+  await page.getByRole('button',{name:/^Filters/}).click();
+  for(const label of ['BCBA','Client','Location','Day of week','Assignment status'])await filtersDialog.getByLabel(label,{exact:true}).selectOption('');
+  await filtersDialog.getByRole('button',{name:'Done'}).click();
+  await page.getByRole('button',{name:/^Filters/}).click();
+  await filtersDialog.getByLabel('Location',{exact:true}).selectOption('South Clinic');
+  await filtersDialog.getByRole('button',{name:'Done'}).click();
+  assert.equal(await page.locator('.weekly-total-value').innerText(),firstTotal+' hours');
+  await page.getByRole('button',{name:/^Filters/}).click();
+  assert.equal(await filtersDialog.getByLabel('RBT',{exact:true}).inputValue(),'Maya Chen');
+  assert.equal(await filtersDialog.getByLabel('Location',{exact:true}).inputValue(),'South Clinic');
+  await filtersDialog.getByLabel('Location',{exact:true}).selectOption('');
+  await filtersDialog.getByRole('button',{name:'Done'}).click();
   await page.getByRole('button',{name:'Week',exact:true}).click();
   await page.getByRole('button',{name:'Next week'}).click();
   const nextTotal=await weeklyTotal('2026-01-12');
@@ -116,7 +144,9 @@ test('day and week views, drawer, role access, and editing',async()=>{
   await page.getByRole('button',{name:'Previous week'}).click();
   await page.locator('.weekly-total-value').getByText(firstTotal+' hours',{exact:true}).waitFor();
   await page.getByRole('button',{name:'Day',exact:true}).click();
-  await page.getByRole('button',{name:'Clear filters'}).click();
+  await page.getByRole('button',{name:/^Filters/}).click();
+  await filtersDialog.getByRole('button',{name:'Clear filters'}).click();
+  await filtersDialog.getByRole('button',{name:'Done'}).click();
   await page.getByRole('button',{name:/^Choose week:/}).click();
   await drawer.getByLabel('Go to date').fill('2026-01-05');
   await drawer.getByRole('button',{name:'Close calendar'}).click();
@@ -199,8 +229,18 @@ test('day and week views, drawer, role access, and editing',async()=>{
   assert.match(await page.locator('.hours-strip').innerText(),/Arden Vale/);
   await page.locator('.client-session').first().waitFor({state:'attached'});
   assert.ok(await page.locator('.client-session').count()>0);
+  for(const width of [320,390,800,1440]){
+   await page.setViewportSize({width,height:900});
+   assert.equal(await page.getByRole('dialog',{name:'Calendar'}).count(),0);
+   assert.equal(await page.getByRole('button',{name:/^Filters/}).isVisible(),true);
+   const dimensions=await page.evaluate(()=>({page:document.documentElement.scrollWidth,viewport:innerWidth}));
+   assert.ok(dimensions.page<=dimensions.viewport+1,'page must fit '+width+'px: '+JSON.stringify(dimensions));
+   await page.getByRole('button',{name:/^Filters/}).click();
+   assert.equal(await page.getByRole('dialog',{name:'Filters'}).getByLabel('Client',{exact:true}).isVisible(),true);
+   if(process.env.DEMO_SCREENSHOT)await page.screenshot({path:process.env.DEMO_SCREENSHOT+'.filters-'+width+'.png'});
+   await page.getByRole('dialog',{name:'Filters'}).getByRole('button',{name:'Done'}).click();
+  }
   await page.setViewportSize({width:800,height:1000});
-  assert.equal(await page.getByRole('dialog',{name:'Calendar'}).count(),0);
   if(process.env.DEMO_SCREENSHOT)await page.screenshot({path:process.env.DEMO_SCREENSHOT+'.tablet.png'});
   await page.getByRole('button',{name:'Switch to light mode'}).click();
   assert.equal(await page.locator('html').getAttribute('data-theme'),'light');

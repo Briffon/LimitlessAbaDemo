@@ -51,6 +51,7 @@ export function createApp(db:DatabaseSync) {
  app.get('/api/coverage/recommendations/:id',admin,(req,res)=>{try{res.json(coverage.recommendations(Number(req.params.id)))}catch(e){res.status(400).json({error:(e as Error).message})}});
  app.post('/api/coverage/preview',admin,(req,res)=>{try{res.json(coverage.preview(req.body?.changes))}catch(e){res.status(400).json({error:(e as Error).message})}});
  app.post('/api/coverage/apply',admin,(req,res)=>{try{res.json(coverage.apply(req.body?.changes))}catch(e){res.status(400).json({error:(e as Error).message})}});
+ app.get('/api/coverage/metrics',admin,(req,res)=>{try{res.json(coverage.metrics(String(req.query.week||new Date().toISOString().slice(0,10))))}catch(e){res.status(400).json({error:(e as Error).message})}});
  app.get('/api/coverage/history',admin,(_req,res)=>res.json(coverage.history()));
  app.post('/api/coverage/history/:id/undo',admin,(req,res)=>{try{coverage.undo(Number(req.params.id));res.json({ok:true})}catch(e){res.status(400).json({error:(e as Error).message})}});
  app.get('/api/master',admin,(_req,res)=>res.json(store.master()));

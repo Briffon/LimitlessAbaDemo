@@ -51,6 +51,11 @@ export function createCoverageService(db:DatabaseSync,store:Store){
  }
  function preview(changes:Change[]){return execute(changes,false)}
  function apply(changes:Change[]){return execute(changes,true) as ReturnType<typeof summary>&{id:number}}
+ function metrics(date:string){
+  const visits=store.list(date),employees=demoEmployees().map(employee=>{const scheduled=visits.filter(v=>v.rbt===employee.name&&v.status!=='canceled').reduce((n,v)=>n+duration(v.start,v.end),0);return {name:employee.name,scheduled,target:employee.targetHours,max:employee.maxHours,deficit:Math.max(0,employee.targetHours-scheduled),overtime:Math.max(0,scheduled-40)}});
+  const clients=new Map<string,number>();for(const v of visits)if(v.status!=='canceled'&&v.rbt)clients.set(v.client,(clients.get(v.client)||0)+duration(v.start,v.end));
+  return {week:mondayOf(date),assignedHours:employees.reduce((n,e)=>n+e.scheduled,0),uncovered:visits.filter(v=>v.status!=='canceled'&&(!v.rbt||v.status==='coverage')).length,canceledHours:visits.filter(v=>v.status==='canceled'&&v.rbt).reduce((n,v)=>n+duration(v.start,v.end),0),employees,clients:[...clients].map(([name,hours])=>({name,hours}))};
+ }
  function history(){return db.prepare('SELECT id,created_at AS createdAt,undone FROM coverage_history ORDER BY id DESC LIMIT 50').all()}
  function undo(id:number){
   const record=db.prepare('SELECT changes_json,undone FROM coverage_history WHERE id=?').get(id) as {changes_json:string;undone:number}|undefined;if(!record||record.undone)throw Error('Change not found or already undone.');
@@ -58,5 +63,5 @@ export function createCoverageService(db:DatabaseSync,store:Store){
   for(const c of changes){const current=db.prepare('SELECT id,date,start,end,rbt,bcba,client,location,status,template_id AS templateId FROM schedule_sessions WHERE id=?').get(c.id) as unknown as Session|undefined;if(!current||(['date','start','end','rbt','bcba','client','location','status'] as const).some(key=>current[key]!==c.after[key]))throw Error('A changed session has since been edited; cannot undo safely.');store.list(c.before.date)}
   db.exec('BEGIN IMMEDIATE');try{for(const c of changes)db.prepare("UPDATE schedule_sessions SET status='canceled' WHERE id=?").run(c.id);for(const c of changes)store.save(c.before,c.id);db.prepare('UPDATE coverage_history SET undone=1 WHERE id=?').run(id);db.exec('COMMIT')}catch(e){db.exec('ROLLBACK');throw e}
  }
- return {recommendations,preview,apply,history,undo};
+ return {recommendations,preview,apply,history,undo,metrics};
 }

@@ -53,6 +53,7 @@ export async function staticApi(url:string,options?:RequestInit):Promise<any>{
   if(recommendation){admin();return coverage.recommendations(Number(recommendation[1]))}
   if(path==='/api/coverage/preview'&&method==='POST'){admin();return coverage.preview(body.changes)}
   if(path==='/api/coverage/apply'&&method==='POST'){admin();return coverage.apply(body.changes)}
+  if(path==='/api/coverage/metrics'){admin();return coverage.metrics(query.get('week')||localDate())}
   if(path==='/api/coverage/history'){admin();return coverage.history()}
   if(undo&&method==='POST'){admin();coverage.undo(Number(undo[1]));return {ok:true}}
   if(path==='/api/master'){admin();return store.master()}

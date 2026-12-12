@@ -39,3 +39,5 @@
 
 - Reference baseline anchored 2026-12-07: 35 days, 2,077 direct-session occurrences, 55 fictional clients, 44 modeled staff (38 RBTs, five BCBAs and one coordinator), 69 uncovered and two canceled visits, 10 administrative blocks, five breaks, 10 supervision/planning blocks (five linked to visits), one planned client absence, one approved UTO, one pending PTO and 11 recurring restrictions. The sample has no overlapping RBT or incompatible client visits; compatible BCBA supervision may overlap its linked direct visit.
 - All 15 scenario themes have scripted Pages flows, with the no-valid-therapist case verified as an uncovered request. The late-change scenario is a distinct three-employee reassignment. Further review against the full milestone remains required.
+
+- PTO and UTO are separate, validated request types, including migration of existing records. Multi-appointment drafts display both original and proposed dates/times, staff and clients before approval.

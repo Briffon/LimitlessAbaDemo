@@ -60,3 +60,7 @@ test('time-off requests and decisions survive a database reopen',()=>{
   db=new DatabaseSync(file);s=createScheduleStore(db);assert.equal(s.timeOff.onLeave('Maya Chen','2028-01-04'),true);db.close();
  }finally{rmSync(dir,{recursive:true,force:true})}
 });
+
+test('PTO and UTO are distinct, validated and migrated from earlier databases',()=>{
+ const db=new DatabaseSync(':memory:');db.exec("CREATE TABLE time_off_requests(id INTEGER PRIMARY KEY,employee TEXT NOT NULL,start_date TEXT NOT NULL,end_date TEXT NOT NULL,note TEXT NOT NULL DEFAULT '',status TEXT NOT NULL DEFAULT 'pending'); INSERT INTO time_off_requests(employee,start_date,end_date) VALUES('Maya Chen','2028-01-03','2028-01-03')");const store=createScheduleStore(db);assert.equal(store.timeOff.list('Maya Chen')[0].kind,'PTO');const id=store.timeOff.request({startDate:'2028-01-04',endDate:'2028-01-04',kind:'UTO'},'Maya Chen');assert.equal(store.timeOff.list('Maya Chen').find(r=>r.id===id)?.kind,'UTO');assert.throws(()=>store.timeOff.request({startDate:'2028-01-04',endDate:'2028-01-04',kind:'unknown'},'Maya Chen'),/PTO or UTO/);db.close();
+});

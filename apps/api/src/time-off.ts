@@ -1,9 +1,10 @@
 import type {DatabaseSync} from 'node:sqlite';
 import {dateOf} from './schedule.ts';
 
-type TimeOff={id:number;employee:string;start_date:string;end_date:string;note:string;status:string};
+type TimeOff={id:number;employee:string;start_date:string;end_date:string;note:string;status:string;kind:'PTO'|'UTO'};
 export function createTimeOffStore(db:DatabaseSync){
- db.exec("CREATE TABLE IF NOT EXISTS time_off_requests (id INTEGER PRIMARY KEY, employee TEXT NOT NULL, start_date TEXT NOT NULL, end_date TEXT NOT NULL, note TEXT NOT NULL DEFAULT '', status TEXT NOT NULL DEFAULT 'pending')");
+ db.exec("CREATE TABLE IF NOT EXISTS time_off_requests (id INTEGER PRIMARY KEY, employee TEXT NOT NULL, start_date TEXT NOT NULL, end_date TEXT NOT NULL, note TEXT NOT NULL DEFAULT '', status TEXT NOT NULL DEFAULT 'pending', kind TEXT NOT NULL DEFAULT 'PTO')");
+ const columns=db.prepare('PRAGMA table_info(time_off_requests)').all() as {name:string}[];if(!columns.some(c=>c.name==='kind'))db.exec("ALTER TABLE time_off_requests ADD COLUMN kind TEXT NOT NULL DEFAULT 'PTO'");
  function request(input:unknown,employee:string){
   if(!input||typeof input!=='object')throw Error('Enter the requested dates.');
   const x=input as Record<string,unknown>;
@@ -11,8 +12,9 @@ export function createTimeOffStore(db:DatabaseSync){
   const start=dateOf(x.startDate),end=dateOf(x.endDate);
   if(end<start)throw Error('The last day cannot be before the first day.');
   if(end.getTime()-start.getTime()>365*86400000)throw Error('Choose a period of one year or less.');
+  if(x.kind!==undefined&&x.kind!=='PTO'&&x.kind!=='UTO')throw Error('Choose PTO or UTO.');
   if(x.note!==undefined&&(typeof x.note!=='string'||x.note.length>500))throw Error('Note must be 500 characters or less.');
-  const r=db.prepare('INSERT INTO time_off_requests(employee,start_date,end_date,note) VALUES(?,?,?,?)').run(employee,x.startDate,x.endDate,String(x.note||'').trim());return Number(r.lastInsertRowid);
+  const r=db.prepare('INSERT INTO time_off_requests(employee,start_date,end_date,note,kind) VALUES(?,?,?,?,?)').run(employee,x.startDate,x.endDate,String(x.note||'').trim(),String(x.kind||'PTO'));return Number(r.lastInsertRowid);
  }
  function list(employee?:string){return (employee?db.prepare('SELECT * FROM time_off_requests WHERE employee=? ORDER BY id DESC').all(employee):db.prepare('SELECT * FROM time_off_requests ORDER BY id DESC').all()) as unknown as TimeOff[]}
  function onLeave(employee:string,date:string){return !!db.prepare("SELECT 1 FROM time_off_requests WHERE employee=? AND status='approved' AND start_date<=? AND end_date>=? LIMIT 1").get(employee,date,date)}

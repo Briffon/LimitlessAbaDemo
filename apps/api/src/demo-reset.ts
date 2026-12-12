@@ -14,7 +14,7 @@ export function resetDemo(target:DatabaseSync,fresh:DatabaseSync,date:string,sce
  // A fictional pending request is seeded as a request; it is never auto-approved.
  store.timeOff.request({startDate:week,endDate:addDays(week,2),note:'Fictional three-day PTO example'},'Avery Brooks');
  // Pre-existing approved fictional UTO, inserted as fixture data rather than reviewing a request.
- const uto=addDays(week,5);fresh.prepare("INSERT INTO time_off_requests(employee,start_date,end_date,note,status) VALUES(?,?,?,?,'approved')").run('Thora Easton',uto,uto,'Fictional approved UTO example');
+ const uto=addDays(week,5);fresh.prepare("INSERT INTO time_off_requests(employee,start_date,end_date,note,status,kind) VALUES(?,?,?,?,'approved','UTO')").run('Thora Easton',uto,uto,'Fictional approved UTO example');
  // Fictional new intake: explicit unassigned opportunities, not conflicting baseline assignments.
  store.save({date:addDays(week,1),start:'19:00',end:'20:00',rbt:null,bcba:'Dr. Elena Rivera',client:'Overtime: River F.',location:'North Clinic',status:'coverage'});
  store.save({date:addDays(week,4),start:'18:00',end:'19:00',rbt:null,bcba:'Dr. Sam Patel',client:'Intake: No Coverage',location:'North Clinic',status:'coverage'});

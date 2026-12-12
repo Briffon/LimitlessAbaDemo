@@ -1,0 +1,35 @@
+import type {Session} from './schedule.ts';
+import {duration,mondayOf} from './schedule.ts';
+
+/** Fictional configuration. These values are demo policy, not clinical guidance. */
+export type CoverageEmployee={name:string; qualifications:string[]; targetHours:number; maxHours:number; availableDays:number[]; start:string; end:string; preferredClients?:string[]};
+export type CoverageClient={name:string; requiredQualifications:string[]; excludedEmployees:string[]; primary?:string; secondary?:string};
+export type CoverageRequest={date:string;start:string;end:string;client:string;excludeId?:number};
+export type CoverageWeights={familiarity:number;continuity:number;deficit:number;preference:number;gap:number;overtime:number};
+export const defaultCoverageWeights:CoverageWeights={familiarity:3,continuity:5,deficit:1,preference:2,gap:1,overtime:2};
+export type CoverageCandidate={employee:string;eligible:boolean;reasons:string[];score:number|null;weeklyHours:number;projectedHours:number;components:Record<string,number>};
+const overlap=(a:{start:string;end:string},b:{start:string;end:string})=>a.start<b.end&&b.start<a.end;
+/** Hard exclusions are evaluated before preferences; no ineligible worker receives a score. */
+export function recommendCoverage(request:CoverageRequest, employees:CoverageEmployee[],client:CoverageClient,sessions:Session[],blocked:(employee:string,request:CoverageRequest)=>string[],weights:CoverageWeights=defaultCoverageWeights):CoverageCandidate[]{
+ const week=mondayOf(request.date),length=duration(request.start,request.end);
+ if(!(length>0)||client.name!==request.client)throw Error('Invalid coverage request.');
+ return employees.map(employee=>{
+  const active=sessions.filter(s=>s.status!=='canceled'&&s.rbt===employee.name&&s.id!==request.excludeId);
+  const weekly=active.filter(s=>mondayOf(s.date)===week);
+  const weeklyHours=weekly.reduce((n,s)=>n+duration(s.start,s.end),0),projectedHours=weeklyHours+length;
+  const reasons=[...blocked(employee.name,request)];
+  if(!employee.availableDays.includes(new Date(request.date+'T00:00:00Z').getUTCDay())||request.start<employee.start||request.end>employee.end) reasons.push('Outside configured availability');
+  if(active.some(s=>s.date===request.date&&overlap(s,request)))reasons.push('Overlapping appointment');
+  if(client.excludedEmployees.includes(employee.name))reasons.push('Client-specific restriction');
+  const missing=client.requiredQualifications.filter(q=>!employee.qualifications.includes(q));
+  if(missing.length)reasons.push('Missing qualifications: '+missing.join(', '));
+  if(projectedHours>employee.maxHours)reasons.push('Exceeds maximum weekly hours');
+  if(reasons.length)return {employee:employee.name,eligible:false,reasons,score:null,weeklyHours,projectedHours,components:{}};
+  const familiarity=active.filter(s=>s.client===client.name).length;
+  const continuity=employee.name===client.primary?2:employee.name===client.secondary?1:0;
+  const sameDay=active.filter(s=>s.date===request.date);
+  const adjacent=sameDay.some(s=>s.end===request.start||s.start===request.end);
+  const components={familiarity:Math.min(familiarity,5)*weights.familiarity,continuity:continuity*weights.continuity,deficit:Math.min(Math.max(employee.targetHours-weeklyHours,0),10)*weights.deficit,preference:(employee.preferredClients?.includes(client.name)?1:0)*weights.preference,gap:(adjacent?1:0)*weights.gap,overtime:-Math.max(0,projectedHours-40)*weights.overtime};
+  return {employee:employee.name,eligible:true,reasons:[`Available; meets qualifications; ${Math.max(0,employee.targetHours-weeklyHours).toFixed(1)} hours below target`,...(familiarity?[`Familiar with client (${familiarity} recorded sessions)`]:[]),...(continuity?['Assigned continuity therapist']:[])],score:Object.values(components).reduce((a,b)=>a+b,0),weeklyHours,projectedHours,components};
+ }).sort((a,b)=>Number(b.eligible)-Number(a.eligible)||(b.score??0)-(a.score??0)||a.employee.localeCompare(b.employee));
+}

@@ -93,6 +93,7 @@ export function createScheduleStore(db:DatabaseSync) {
   if(x.status!=='canceled'&&blackouts.blocked({employee:x.bcba,date:x.date,start:x.start,end:x.end})) throw new Error('This BCBA has an approved availability restriction during this session. An employee-approved exemption is required.');
   if(x.rbt&&x.status!=='canceled'&&blackouts.blocked({employee:x.rbt,date:x.date,start:x.start,end:x.end})) throw new Error('This employee has an approved availability restriction during this session. An employee-approved exemption is required.');
   if(conflict(x,id)) throw new Error('This RBT already has an overlapping session on that date.');
+  if(x.status!=='canceled' && db.prepare("SELECT id FROM schedule_sessions WHERE date=? AND client=? AND status!='canceled' AND start<? AND end>? AND id!=? LIMIT 1").get(x.date,x.client,x.end,x.start,id??-1)) throw new Error('This client already has an overlapping session on that date.');
   let savedId=id;
   if(id===undefined){ensureWeek(x.date);const result=db.prepare('INSERT INTO schedule_sessions(date,start,end,rbt,bcba,client,location,status) VALUES(?,?,?,?,?,?,?,?)').run(x.date,x.start,x.end,x.rbt,x.bcba,x.client,x.location,x.status);savedId=Number(result.lastInsertRowid);}
   else db.prepare('UPDATE schedule_sessions SET date=?,start=?,end=?,rbt=?,bcba=?,client=?,location=?,status=? WHERE id=?').run(x.date,x.start,x.end,x.rbt,x.bcba,x.client,x.location,x.status,id);

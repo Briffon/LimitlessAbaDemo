@@ -2,7 +2,8 @@ import {users} from './accounts.ts';
 import type {CoverageClient,CoverageEmployee} from './coverage.ts';
 /** Fictional policy fixtures. Real clinics would supply verified profiles through an integration. */
 export function demoEmployees():CoverageEmployee[]{
- return users.filter(u=>u.discipline==='RBT').map((u,i)=>({name:u.name,qualifications:['RBT',...(i%3===0?['behavior-support']:[])],targetHours:i%4===0?24:36,maxHours:i%4===0?36:40,availableDays:[1,2,3,4,5,6],start:'08:00',end:'18:00'}));
+ const partTime=new Set(['Thora Easton','Vesper Reed','Xanthe Wilder','Yarrow Frost','Zephyr Wells','Avery Brooks','Maya Chen','Jordan Ellis']);
+ return users.filter(u=>u.discipline==='RBT').map((u,i)=>({name:u.name,qualifications:['RBT',...(i%3===0?['behavior-support']:[])],targetHours:partTime.has(u.name)?24:36,maxHours:partTime.has(u.name)?30:45,availableDays:[1,2,3,4,5,6],start:'00:00',end:'23:59'}));
 }
 export function demoClient(name:string):CoverageClient{
  if(name==='Intake: River F.')return {name,requiredQualifications:['RBT','behavior-support'],excludedEmployees:['Maya Chen']};

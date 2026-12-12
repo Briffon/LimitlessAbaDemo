@@ -10,7 +10,7 @@
 - [x] Audit data, recurrence, conflicts and Pages with reproducible statistics.
 - [x] Add deterministic candidate scoring, client-overlap enforcement and initial single-appointment Coverage Center in both demo modes.
 - [x] Add atomic batch service with preview validation, stale-change detection, history and undo; UI supports individual changes and multi-day callout drafts.
-- [ ] Replace provisional fictional hour/qualification assumptions with comprehensive policy and profile data; enforce consistently in all editing paths. A fictional intake now has specific qualification and exclusion rules shared by recommendations and schedule saves; hour policies still differ by path.
+- [ ] Replace provisional fictional hour/qualification assumptions with comprehensive policy and profile data; enforce consistently in all editing paths. A fictional intake now has specific qualification and exclusion rules shared by recommendations and schedule saves; maximum weekly hours are now enforced in both paths. Break and comprehensive overtime policies remain outstanding.
 - [ ] Model varied fictional staff/client constraints and >=30 consecutive days with >=4 operational weeks, consistent recurring assignments and deliberate isolated scenarios.
 - [x] Reset owned demo tables to a reproducible five-week baseline, preserving unrelated tables, in both API and Pages; reset clears demo edits and requests after explicit confirmation.
 - [ ] Implement deterministic, configurable eligibility and explanations; enforce the same constraints on writes.

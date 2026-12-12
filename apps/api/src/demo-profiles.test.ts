@@ -9,3 +9,7 @@ test('intake qualifications and client-specific restrictions apply to schedule s
  const missing=demoEmployees().find(p=>!p.qualifications.includes('behavior-support')&&p.name!=='Maya Chen')!;assert.throws(()=>store.save({...base,rbt:missing.name}),/Missing qualifications/);
  const qualified=demoEmployees().find(p=>p.qualifications.includes('behavior-support')&&p.name!=='Maya Chen')!;assert.equal(store.save({...base,rbt:qualified.name}).rbt,qualified.name);db.close();
 });
+
+test('normal schedule editor rejects assignments exceeding a weekly maximum',()=>{
+ const db=new DatabaseSync(':memory:'),store=createScheduleStore(db);store.list('2026-12-07');assert.throws(()=>store.save({date:'2026-12-12',start:'06:00',end:'18:00',rbt:'Maya Chen',bcba:'Dr. Elena Rivera',client:'Fictional overtime case',location:'North Clinic',status:'scheduled'}),/maximum weekly hours/);db.close();
+});

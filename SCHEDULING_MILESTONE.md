@@ -49,3 +49,5 @@
 - Fictional RBT availability now has varied daytime windows as well as alternating Saturdays and approved restrictions. Supervisor association changes can be previewed individually or across a date range; the selected supervisor must hold the demo BCBA qualification.
 
 - Recommendations now exclude all candidates when the requested visit lacks an eligible supervising BCBA or the supervisor has approved leave or a restriction. A supervisor association can be repaired in Coverage Center before choosing RBT coverage.
+
+- A five-week reset-baseline integrity test now verifies qualifications, availability, leave, client absences, incompatible overlaps, breaks and maximum hours. Browser harnesses record and verify the test process CWD, branch and HEAD. Overtime indicators include staff approaching the fictional threshold.

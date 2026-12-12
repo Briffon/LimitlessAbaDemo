@@ -1,3 +1,4 @@
+import {verifyRuntimeIdentity} from './runtime-identity.ts';
 import {test} from 'node:test';
 import {strict as assert} from 'node:assert';
 import {DatabaseSync} from 'node:sqlite';
@@ -6,6 +7,7 @@ import {createServer} from 'vite';
 import {chromium} from '@playwright/test';
 
 test('day and week views, drawer, role access, and editing',async()=>{
+ verifyRuntimeIdentity();
  const browser=await chromium.launch({headless:true});
  const db=new DatabaseSync(':memory:');
  const api=createApp(db).listen(0,'127.0.0.1');await new Promise<void>(r=>api.once('listening',r));

@@ -21,3 +21,7 @@ test('an appointment outside configured employee hours is rejected',()=>{
 test('a supervising clinician must have the fictional BCBA qualification',()=>{
  const db=new DatabaseSync(':memory:'),store=createScheduleStore(db);assert.throws(()=>store.save({date:'2026-12-07',start:'19:00',end:'20:00',rbt:null,bcba:'Maya Chen',client:'Fictional supervision test',location:'North Clinic',status:'coverage'}),/qualified demo BCBA/);db.close();
 });
+
+test('unassigned visits must be marked as needing coverage',()=>{
+ const db=new DatabaseSync(':memory:'),store=createScheduleStore(db),input={date:'2026-12-07',start:'19:00',end:'20:00',rbt:null,bcba:'Dr. Elena Rivera',client:'Fictional unassigned',location:'North Clinic',status:'scheduled' as const};assert.throws(()=>store.save(input),/mark the appointment as needing coverage/);assert.equal(store.save({...input,status:'coverage'}).status,'coverage');db.close();
+});

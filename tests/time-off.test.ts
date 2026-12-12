@@ -1,3 +1,4 @@
+import {verifyRuntimeIdentity} from './runtime-identity.ts';
 import {test} from 'node:test';
 import {strict as assert} from 'node:assert';
 import {DatabaseSync} from 'node:sqlite';
@@ -7,6 +8,7 @@ import {createServer} from 'vite';
 import {chromium} from '@playwright/test';
 
 test('time-off requests reach managers and approved days block session assignments',async()=>{
+ verifyRuntimeIdentity();
  const browser=await chromium.launch({headless:true}),db=new DatabaseSync(':memory:');createScheduleStore(db); // Isolate this workflow from seeded demo examples.
  const server=createApp(db).listen(0,'127.0.0.1');await new Promise<void>(r=>server.once('listening',r));
  const addr=server.address();if(!addr||typeof addr==='string')throw Error('API unavailable');

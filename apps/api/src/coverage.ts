@@ -1,5 +1,6 @@
 import type {Session} from './schedule.ts';
 import {duration,mondayOf} from './schedule.ts';
+import {demoOvertimePolicy} from './overtime-policy.ts';
 import {isAvailable} from './availability-policy.ts';
 import {breaksSatisfied} from './break-policy.ts';
 
@@ -35,7 +36,7 @@ export function recommendCoverage(request:CoverageRequest, employees:CoverageEmp
   const preferenceMatches=Number(employee.preferredClients?.includes(client.name)||false)+Number(employee.preferredDays?.includes(new Date(request.date+'T00:00:00Z').getUTCDay())||false);
   const sameDay=active.filter(s=>s.date===request.date);
   const adjacent=sameDay.some(s=>s.end===request.start||s.start===request.end);
-  const components={familiarity:Math.min(familiarity,5)*weights.familiarity,continuity:continuity*weights.continuity,deficit:Math.min(Math.max(employee.targetHours-weeklyHours,0),10)*weights.deficit,preference:preferenceMatches*weights.preference,gap:(adjacent?1:0)*weights.gap,overtime:-Math.max(0,projectedHours-40)*weights.overtime,consistency:Math.min(matchingSeries,5)*weights.consistency,disruption:(employee.name===request.currentEmployee?1:0)*weights.disruption};
+  const components={familiarity:Math.min(familiarity,5)*weights.familiarity,continuity:continuity*weights.continuity,deficit:Math.min(Math.max(employee.targetHours-weeklyHours,0),10)*weights.deficit,preference:preferenceMatches*weights.preference,gap:(adjacent?1:0)*weights.gap,overtime:-Math.max(0,projectedHours-demoOvertimePolicy.thresholdHours)*weights.overtime,consistency:Math.min(matchingSeries,5)*weights.consistency,disruption:(employee.name===request.currentEmployee?1:0)*weights.disruption};
   return {employee:employee.name,eligible:true,reasons:[`Available; meets qualifications; ${Math.max(0,employee.targetHours-weeklyHours).toFixed(1)} hours below target`,...(familiarity?[`Familiar with client (${familiarity} recorded sessions)`]:[]),...(continuity?['Assigned continuity therapist']:[]),...(matchingSeries?[`Assigned to ${matchingSeries} other occurrences of this series`]:[]),...(preferenceMatches?['Matches recorded scheduling preferences']:[]),...(employee.emergencyCoverage?['Emergency coverage volunteer']:[]),...(employee.name===request.currentEmployee?['Preserves current assignment']:[])],score:Object.values(components).reduce((a,b)=>a+b,0),weeklyHours,projectedHours,components};
  }).sort((a,b)=>Number(b.eligible)-Number(a.eligible)||(b.score??0)-(a.score??0)||a.employee.localeCompare(b.employee));
 }

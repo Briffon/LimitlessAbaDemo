@@ -2,7 +2,8 @@ import type {DatabaseSync} from 'node:sqlite';
 import {demoEmployees,demoStaff,demoClient} from './demo-profiles.ts';
 import {addDays,duration,mondayOf,type Session,type SessionInput,type createScheduleStore} from './schedule.ts';
 import {recommendCoverage,defaultCoverageWeights,type CoverageWeights,type CoverageClient,type CoverageEmployee} from './coverage.ts';
-import {breaksSatisfied} from './break-policy.ts';
+import {demoOvertimePolicy} from './overtime-policy.ts';
+import {breaksSatisfied,demoBreakPolicy} from './break-policy.ts';
 
 type Store=ReturnType<typeof createScheduleStore>;
 type Change={id:number;before:Session;after:SessionInput};
@@ -36,7 +37,7 @@ export function createCoverageService(db:DatabaseSync,store:Store){
  // Revision binds approval to both the proposed change and the relevant schedule/policy state.
  function revision(kind:string,payload:unknown,dates:string[]){
   const weeks=[...new Set(dates.map(mondayOf))].sort();const data=weeks.map(week=>({week,sessions:db.prepare('SELECT * FROM schedule_sessions WHERE date>=? AND date<? ORDER BY id').all(week,addDays(week,7)),activities:db.prepare('SELECT * FROM staff_activities WHERE date>=? AND date<? ORDER BY id').all(week,addDays(week,7))}));
-  const policies=['time_off_requests','blackouts','availability_restrictions','blackout_exemptions','client_absences','coverage_weights'].map(table=>db.prepare(`SELECT * FROM ${table} ORDER BY 1`).all());const value=JSON.stringify({kind,payload,data,policies,profiles:demoStaff(),master:db.prepare('SELECT * FROM master_sessions ORDER BY id').all()});let hash=14695981039346656037n;for(let i=0;i<value.length;i++)hash=BigInt.asUintN(64,(hash^BigInt(value.charCodeAt(i)))*1099511628211n);return hash.toString(16).padStart(16,'0');
+  const policies=['time_off_requests','blackouts','availability_restrictions','blackout_exemptions','client_absences','coverage_weights'].map(table=>db.prepare(`SELECT * FROM ${table} ORDER BY 1`).all());const value=JSON.stringify({kind,payload,data,policies,breakPolicy:demoBreakPolicy,overtimePolicy:demoOvertimePolicy,profiles:demoStaff(),master:db.prepare('SELECT * FROM master_sessions ORDER BY id').all()});let hash=14695981039346656037n;for(let i=0;i<value.length;i++)hash=BigInt.asUintN(64,(hash^BigInt(value.charCodeAt(i)))*1099511628211n);return hash.toString(16).padStart(16,'0');
  }
  function verifyRevision(expected:string|undefined,actual:string){if(expected!==undefined&&expected!==actual)throw Error('The schedule or policies changed. Refresh the preview.');}
  function summary(changes:Change[]){
@@ -73,7 +74,7 @@ export function createCoverageService(db:DatabaseSync,store:Store){
  function preview(changes:Change[]){return execute(changes,false)}
  function apply(changes:Change[],expected?:string){return execute(changes,true,expected) as ReturnType<typeof summary>&{id:number}}
  function metrics(date:string){
-  const visits=store.list(date),staff=activities(date),employees=demoStaff().map(employee=>{const scheduled=visits.filter(v=>v.rbt===employee.name&&v.status!=='canceled').reduce((n,v)=>n+duration(v.start,v.end),0)+staff.filter(a=>a.employee===employee.name&&a.kind!=='break').reduce((n,a)=>n+duration(a.start,a.end),0);return {name:employee.name,role:employee.role,employment:employee.employment,emergencyCoverage:employee.emergencyCoverage||false,contracted:employee.contractedHours,scheduled,target:employee.targetHours,max:employee.maxHours,deficit:Math.max(0,employee.targetHours-scheduled),overtime:Math.max(0,scheduled-40)}});
+  const visits=store.list(date),staff=activities(date),employees=demoStaff().map(employee=>{const scheduled=visits.filter(v=>v.rbt===employee.name&&v.status!=='canceled').reduce((n,v)=>n+duration(v.start,v.end),0)+staff.filter(a=>a.employee===employee.name&&a.kind!=='break').reduce((n,a)=>n+duration(a.start,a.end),0);return {name:employee.name,role:employee.role,employment:employee.employment,emergencyCoverage:employee.emergencyCoverage||false,contracted:employee.contractedHours,scheduled,target:employee.targetHours,max:employee.maxHours,deficit:Math.max(0,employee.targetHours-scheduled),overtime:Math.max(0,scheduled-demoOvertimePolicy.thresholdHours),overtimeRisk:employee.maxHours>demoOvertimePolicy.thresholdHours&&scheduled>=demoOvertimePolicy.thresholdHours-demoOvertimePolicy.riskWithinHours,nearMaximum:scheduled>=employee.maxHours-demoOvertimePolicy.nearMaximumHours}});
   const master=store.master(),clients=new Map<string,number>();for(const v of visits)if(v.status!=='canceled')clients.set(v.client,(clients.get(v.client)||0)+(v.rbt?duration(v.start,v.end):0));
   const directHours=visits.filter(v=>v.status!=='canceled'&&v.rbt).reduce((n,v)=>n+duration(v.start,v.end),0),totalHours=directHours+staff.filter(a=>a.kind!=='break').reduce((n,a)=>n+duration(a.start,a.end),0);
   const clientAbsences=db.prepare('SELECT id,client,start_date AS startDate,end_date AS endDate,reason FROM client_absences WHERE start_date<? AND end_date>=? ORDER BY start_date,client').all(addDays(mondayOf(date),7),mondayOf(date));
@@ -81,7 +82,7 @@ export function createCoverageService(db:DatabaseSync,store:Store){
  }
  function metricsRange(date:string,weeks:number){
   if(!Number.isInteger(weeks)||weeks<1||weeks>5)throw Error('Choose between one and five weeks.');const periods=Array.from({length:weeks},(_,i)=>metrics(addDays(mondayOf(date),i*7))),base=periods[0];if(weeks===1)return {...base,weeks};
-  const employees=base.employees.map(e=>{const values=periods.map(p=>p.employees.find(x=>x.name===e.name)!);return {...e,scheduled:values.reduce((n,v)=>n+v.scheduled,0),contracted:values.reduce((n,v)=>n+(v.contracted||0),0),target:values.reduce((n,v)=>n+v.target,0),max:values.reduce((n,v)=>n+v.max,0),deficit:values.reduce((n,v)=>n+v.deficit,0),overtime:values.reduce((n,v)=>n+v.overtime,0)}});
+  const employees=base.employees.map(e=>{const values=periods.map(p=>p.employees.find(x=>x.name===e.name)!);return {...e,scheduled:values.reduce((n,v)=>n+v.scheduled,0),contracted:values.reduce((n,v)=>n+(v.contracted||0),0),target:values.reduce((n,v)=>n+v.target,0),max:values.reduce((n,v)=>n+v.max,0),deficit:values.reduce((n,v)=>n+v.deficit,0),overtime:values.reduce((n,v)=>n+v.overtime,0),overtimeRisk:values.some(v=>v.overtimeRisk),nearMaximum:values.some(v=>v.nearMaximum)}});
   const clients=new Map<string,(typeof base.clients)[number]>();for(const period of periods)for(const c of period.clients){const old=clients.get(c.name);if(old){old.hours+=c.hours;old.authorized=(old.authorized||0)+(c.authorized||0);old.requested=(old.requested||0)+(c.requested||0)}else clients.set(c.name,{...c})}
   const sum=(key:'directHours'|'totalHours'|'adminHours'|'supervisionHours'|'breakHours'|'assignedHours'|'uncovered'|'canceledHours')=>periods.reduce((n,p)=>n+p[key],0);
   return {...base,weeks,activities:periods.flatMap(p=>p.activities),clientAbsences:[...new Map(periods.flatMap(p=>p.clientAbsences).map(a=>[a.id,a])).values()],employees,clients:[...clients.values()],directHours:sum('directHours'),totalHours:sum('totalHours'),adminHours:sum('adminHours'),supervisionHours:sum('supervisionHours'),breakHours:sum('breakHours'),assignedHours:sum('assignedHours'),uncovered:sum('uncovered'),canceledHours:sum('canceledHours')};

@@ -27,6 +27,7 @@ export function validate(input:unknown):SessionInput {
  for(const key of ['bcba','client','location']) if(typeof x[key]!=='string'||!(x[key] as string).trim()||(x[key] as string).length>100) throw new Error(key+' is required.');
  if(x.rbt!==null && (typeof x.rbt!=='string'||!x.rbt.trim()||x.rbt.length>100)) throw new Error('Choose an RBT or leave unassigned.');
  if(!['scheduled','coverage','canceled'].includes(String(x.status))) throw new Error('Invalid status.');
+ if(x.status==='scheduled'&&!x.rbt)throw new Error('Assign an RBT or mark the appointment as needing coverage.');
  return {date:x.date,start:x.start as string,end:x.end as string,rbt:x.rbt as string|null,bcba:(x.bcba as string).trim(),client:(x.client as string).trim(),location:(x.location as string).trim(),status:x.status as SessionInput['status']};
 }
 const seed=[

@@ -19,7 +19,7 @@ test('failed batch rolls back every change and stale previews fail',()=>{
 });
 test('client overlap is rejected on save',()=>{
  const db=new DatabaseSync(':memory:'),store=createScheduleStore(db),a=store.list('2026-12-07').find(x=>x.rbt)!;
- assert.throws(()=>store.save({...input(a),rbt:null}),/client already has an overlapping/);db.close();
+ assert.throws(()=>store.save({...input(a),rbt:null,status:'coverage'}),/client already has an overlapping/);db.close();
 });
 
 test('preview runs validation without mutating state',()=>{
@@ -93,4 +93,14 @@ test('supervisor associations across a day can be reassigned atomically',()=>{
 test('coverage does not recommend a therapist when the supervisor is missing or ineligible',()=>{
  const db=new DatabaseSync(':memory:'),store=createScheduleStore(db),svc=createCoverageService(db,store),request={date:'2028-01-10',start:'19:00',end:'20:00',client:'Fictional client',bcba:'Maya Chen'};assert.ok(svc.recommendPeriod(request).every(c=>!c.eligible&&c.reasons.includes('No qualified supervising BCBA assigned')));
  const id=store.timeOff.request({startDate:'2028-01-17',endDate:'2028-01-17'},'Dr. Elena Rivera');store.timeOff.review(id,'approved');const row=store.list('2028-01-17').find(s=>s.client==='Oliver W.'&&s.date==='2028-01-17')!;assert.equal(row.bcba,'');assert.ok(svc.recommendations(row.id).candidates.every(c=>!c.eligible&&c.reasons.includes('No qualified supervising BCBA assigned')));db.close();
+});
+
+test('length changes prevent client overlaps and can be approved and undone',()=>{
+ const db=new DatabaseSync(':memory:'),store=createScheduleStore(db),svc=createCoverageService(db,store),base={date:'2026-12-12',start:'19:00',end:'20:00',rbt:'Maya Chen',bcba:'Dr. Elena Rivera',client:'Fictional duration case',location:'North Clinic',status:'scheduled' as const},first=store.save(base);store.save({...base,start:'20:00',end:'21:00',rbt:'Jordan Ellis'});
+ const extend=[{id:first.id,before:first,after:{...input(first),end:'21:00'}}];assert.throws(()=>svc.preview(extend),/overlapping/);assert.deepEqual(store.list(first.date).find(v=>v.id===first.id),first);
+ const shorten=[{id:first.id,before:first,after:{...input(first),end:'19:30'}}],preview=svc.preview(shorten),applied=svc.apply(shorten,preview.token);assert.equal(store.list(first.date).find(v=>v.id===first.id)!.end,'19:30');svc.undo(applied.id);assert.deepEqual(store.list(first.date).find(v=>v.id===first.id),first);db.close();
+});
+
+test('overtime risk includes employees approaching the configured threshold',()=>{
+ const db=new DatabaseSync(':memory:'),store=createScheduleStore(db),svc=createCoverageService(db,store),employee=svc.metrics('2026-12-07').employees.find(e=>e.name==='Arden Vale')!;assert.equal(employee.scheduled,40);assert.equal(employee.overtime,0);assert.equal(employee.overtimeRisk,true);const range=svc.metricsRange('2026-12-07',4).employees.find(e=>e.name===employee.name)!;assert.equal(range.overtimeRisk,true);db.close();
 });

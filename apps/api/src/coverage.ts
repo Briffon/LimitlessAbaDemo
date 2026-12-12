@@ -6,7 +6,7 @@ import {breaksSatisfied} from './break-policy.ts';
 /** Fictional configuration. These values are demo policy, not clinical guidance. */
 export type CoverageEmployee={name:string; qualifications:string[]; targetHours:number; maxHours:number; availableDays:number[]; start:string; end:string; preferredClients?:string[];preferredDays?:number[];emergencyCoverage?:boolean;contractedHours?:number;employment?:'full-time'|'part-time';role?:string;saturdayParity?:'even'|'odd'};
 export type CoverageClient={name:string; requiredQualifications:string[]; excludedEmployees:string[]; primary?:string; secondary?:string;authorizedWeeklyHours?:number;desiredWeeklyHours?:number;supervisingBcba?:string;preferredDays?:number[];preferredLocation?:string};
-export type CoverageRequest={date:string;start:string;end:string;client:string;excludeId?:number;templateId?:number|null;currentEmployee?:string|null};
+export type CoverageRequest={date:string;start:string;end:string;client:string;excludeId?:number;templateId?:number|null;currentEmployee?:string|null;bcba?:string};
 export type CoverageWeights={familiarity:number;continuity:number;deficit:number;preference:number;gap:number;overtime:number;consistency:number;disruption:number};
 export const defaultCoverageWeights:CoverageWeights={familiarity:3,continuity:5,deficit:1,preference:2,gap:1,overtime:2,consistency:3,disruption:2};
 export type CoverageCandidate={employee:string;eligible:boolean;reasons:string[];score:number|null;weeklyHours:number;projectedHours:number;components:Record<string,number>};

@@ -47,3 +47,5 @@
 - New-intake opportunities now come from weekly templates and continue into later generated weeks. Batch assignment and movement intentionally modify selected occurrences rather than future template assignments.
 
 - Fictional RBT availability now has varied daytime windows as well as alternating Saturdays and approved restrictions. Supervisor association changes can be previewed individually or across a date range; the selected supervisor must hold the demo BCBA qualification.
+
+- Recommendations now exclude all candidates when the requested visit lacks an eligible supervising BCBA or the supervisor has approved leave or a restriction. A supervisor association can be repaired in Coverage Center before choosing RBT coverage.

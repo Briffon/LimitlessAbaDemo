@@ -18,18 +18,18 @@ export function createCoverageService(db:DatabaseSync,store:Store){
   const week=mondayOf(date),current=snapshot(date,staff),other=db.prepare('SELECT id,date,start,end,rbt,bcba,client,location,status,template_id AS templateId FROM schedule_sessions WHERE date>=? AND date<? AND (date<? OR date>=?)').all(addDays(week,-28),addDays(week,35),week,addDays(week,7)) as unknown as Session[];
   return [...current,...other];
  }
- function blocks(employee:string,p:{date:string;start:string;end:string;client:string},staff=activities(p.date)){const activity=staff.find(a=>a.employee===employee&&a.date===p.date&&a.start<p.end&&a.end>p.start);return [...(db.prepare('SELECT 1 FROM client_absences WHERE client=? AND start_date<=? AND end_date>=?').get(p.client,p.date,p.date)?['Client has a planned absence']:[]),...(store.timeOff.onLeave(employee,p.date)?['Approved time off']:[]),...(store.blackouts.blocked({...p,employee})?['Approved availability restriction']:[]),...(activity?['Overlapping '+activity.kind+' activity']:[])]}
+ function blocks(employee:string,p:{date:string;start:string;end:string;client:string;bcba?:string},staff=activities(p.date)){const activity=staff.find(a=>a.employee===employee&&a.date===p.date&&a.start<p.end&&a.end>p.start);const supervisor=p.bcba===undefined?[]:!demoStaff().some(x=>x.name===p.bcba&&x.qualifications.includes('BCBA'))?['No qualified supervising BCBA assigned']:store.timeOff.onLeave(p.bcba,p.date)?['Supervising BCBA has approved time off']:store.blackouts.blocked({...p,employee:p.bcba})?['Supervising BCBA has an approved availability restriction']:[];return [...supervisor,...(db.prepare('SELECT 1 FROM client_absences WHERE client=? AND start_date<=? AND end_date>=?').get(p.client,p.date,p.date)?['Client has a planned absence']:[]),...(store.timeOff.onLeave(employee,p.date)?['Approved time off']:[]),...(store.blackouts.blocked({...p,employee})?['Approved availability restriction']:[]),...(activity?['Overlapping '+activity.kind+' activity']:[])]}
 
  function profiles(_sessions:Session[]):CoverageEmployee[]{return demoEmployees()}
  function client(name:string,master=store.master()):CoverageClient{
   const templates=master.filter(x=>x.client===name),rows=templates.filter(x=>x.rbt),counts=new Map<string,number>();for(const row of rows)counts.set(row.rbt!,1+(counts.get(row.rbt!)||0));
   const ranked=[...counts].sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0]));const requested=templates.reduce((sum,row)=>sum+duration(row.start,row.end)*(row.recurrence==='weekly'?1:0.5),0)||(name==='Intake: River F.'?2:1),frequency=(values:string[])=>[...new Set(values)].sort((a,b)=>values.filter(v=>v===b).length-values.filter(v=>v===a).length||a.localeCompare(b))[0];return {...demoClient(name),primary:ranked[0]?.[0],secondary:ranked[1]?.[0],desiredWeeklyHours:requested,authorizedWeeklyHours:Math.ceil(requested/5)*5,supervisingBcba:frequency(templates.map(t=>t.bcba)),preferredDays:[...new Set(templates.map(t=>t.weekday))].sort(),preferredLocation:frequency(templates.map(t=>t.location))};
  }
- function recommendPeriod(request:{date:string;start:string;end:string;client:string;excludeId?:number}){const original=request.excludeId?db.prepare('SELECT rbt,template_id AS templateId FROM schedule_sessions WHERE id=?').get(request.excludeId) as {rbt:string|null;templateId:number|null}|undefined:undefined,staff=activities(request.date),sessions=context(request.date,staff);return recommendCoverage({...request,templateId:original?.templateId,currentEmployee:original?.rbt},profiles(sessions),client(request.client),sessions,(employee,p)=>blocks(employee,p,staff),weights())}
+ function recommendPeriod(request:{date:string;start:string;end:string;client:string;excludeId?:number;bcba?:string}){const original=request.excludeId?db.prepare('SELECT rbt,template_id AS templateId FROM schedule_sessions WHERE id=?').get(request.excludeId) as {rbt:string|null;templateId:number|null}|undefined:undefined,staff=activities(request.date),sessions=context(request.date,staff);return recommendCoverage({...request,templateId:original?.templateId,currentEmployee:original?.rbt},profiles(sessions),client(request.client),sessions,(employee,p)=>blocks(employee,p,staff),weights())}
  function recommendations(id:number){
   const row=db.prepare('SELECT id,date,start,end,rbt,bcba,client,location,status,template_id AS templateId FROM schedule_sessions WHERE id=?').get(id) as unknown as Session|undefined;
   if(!row)throw Error('Session not found.');
-  const request={date:row.date,start:row.start,end:row.end,client:row.client,excludeId:row.id};
+  const request={date:row.date,start:row.start,end:row.end,client:row.client,excludeId:row.id,bcba:row.bcba};
   const candidates=recommendPeriod(request);
   return {session:row,candidates};
  }
@@ -58,7 +58,7 @@ export function createCoverageService(db:DatabaseSync,store:Store){
    for(const c of changes)db.prepare("UPDATE schedule_sessions SET status='canceled' WHERE id=?").run(c.id);
    for(const c of changes){
     if(c.after.rbt && c.after.status!=='canceled'){
-     const staff=activities(c.after.date),sessions=context(c.after.date,staff),request={date:c.after.date,start:c.after.start,end:c.after.end,client:c.after.client,excludeId:c.id,templateId:c.before.templateId,currentEmployee:c.before.rbt};
+     const staff=activities(c.after.date),sessions=context(c.after.date,staff),request={date:c.after.date,start:c.after.start,end:c.after.end,client:c.after.client,excludeId:c.id,bcba:c.after.bcba,templateId:c.before.templateId,currentEmployee:c.before.rbt};
      const candidate=recommendCoverage(request,profiles(sessions),client(c.after.client),sessions,(employee,p)=>blocks(employee,p,staff),weights()).find(x=>x.employee===c.after.rbt);
      if(!candidate||!candidate.eligible)throw Error('Employee is not eligible: '+(candidate?.reasons.join('; ')||'unknown employee'));
     }

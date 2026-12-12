@@ -89,3 +89,8 @@ test('a supervisor association can be changed and undone through a previewed bat
 test('supervisor associations across a day can be reassigned atomically',()=>{
  const db=new DatabaseSync(':memory:'),store=createScheduleStore(db),svc=createCoverageService(db,store),rows=store.list('2026-12-07').filter(s=>s.date==='2026-12-07'&&s.bcba==='Dr. Elena Rivera'&&s.rbt).slice(0,2);assert.equal(rows.length,2);const changes=rows.map(before=>({id:before.id,before,after:{...input(before),bcba:'Dr. Sam Patel'}})),preview=svc.preview(changes),applied=svc.apply(changes,preview.token);assert.ok(rows.every(v=>store.list(v.date).find(x=>x.id===v.id)?.bcba==='Dr. Sam Patel'));svc.undo(applied.id);assert.ok(rows.every(v=>store.list(v.date).find(x=>x.id===v.id)?.bcba===v.bcba));db.close();
 });
+
+test('coverage does not recommend a therapist when the supervisor is missing or ineligible',()=>{
+ const db=new DatabaseSync(':memory:'),store=createScheduleStore(db),svc=createCoverageService(db,store),request={date:'2028-01-10',start:'19:00',end:'20:00',client:'Fictional client',bcba:'Maya Chen'};assert.ok(svc.recommendPeriod(request).every(c=>!c.eligible&&c.reasons.includes('No qualified supervising BCBA assigned')));
+ const id=store.timeOff.request({startDate:'2028-01-17',endDate:'2028-01-17'},'Dr. Elena Rivera');store.timeOff.review(id,'approved');const row=store.list('2028-01-17').find(s=>s.client==='Oliver W.'&&s.date==='2028-01-17')!;assert.equal(row.bcba,'');assert.ok(svc.recommendations(row.id).candidates.every(c=>!c.eligible&&c.reasons.includes('No qualified supervising BCBA assigned')));db.close();
+});

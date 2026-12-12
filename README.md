@@ -59,3 +59,12 @@ This demo uses deliberately public demo credentials and is not suitable for real
 Choose **Blackouts** in the header. Employees can request a full day or a time period and see their request history. An administrator reviews each request; approval is blocked if an existing RBT or BCBA assignment overlaps, so the manager must first resolve that session. The demo generates the relevant recurring week before checking.
 
 Approved blackouts prevent administrators from creating or changing overlapping assignments. In the session editor, the manager can request an exemption and see alternative employees who have neither a recorded overlapping session nor an approved blackout for the period. The affected employee must explicitly approve or deny the exemption in **Blackouts**; an employee can also voluntarily allow work for an entire approved blackout period; approval permits scheduling only for that period and does not create a session. Suggestions use only recorded demo schedules and blackouts, not qualifications, location, preferences or actual availability. This is fictional demo functionality, not production authentication or a real leave system.
+
+
+The admin's **Blackouts** panel lists approved periods separately from pending and denied requests. Select an RBT in **Filters** to see that employee's approved blackout periods for the selected week; approved exceptions may permit work for some or all of a period.
+
+To add a small set of pre-existing fictional blackout examples to a demo database once, run:
+
+    DEMO_MODE=true ./node_modules/node/bin/node --experimental-strip-types apps/api/src/seed-blackouts.ts
+
+The example seed checks for existing sessions and requests, leaves them intact, and records a receipt so it is not applied twice. It creates pre-existing sample records; it does not approve submitted requests. Dates are relative to the day the command runs.

@@ -24,3 +24,9 @@ Teams, AI, Excel, production authentication and deployment remain outside this m
 - [x] Block overlapping RBT and BCBA assignments; require existing conflicts to be resolved before approval.
 - [x] Employee-approved or employee-granted exceptions and recorded availability suggestions.
 - [x] SQLite persistence, permission, scheduling, and browser workflow tests.
+
+
+## Follow-up: blackout examples and visibility
+
+- [x] Add conflict-checked fictional example periods without changing existing sessions or submitted requests.
+- [x] Show the selected RBT's approved blackouts for the displayed week and list all approved periods for admins.

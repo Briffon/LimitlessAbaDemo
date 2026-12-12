@@ -26,6 +26,10 @@ test('employees and managers review blackouts and employee-approved exemptions',
   await dialog.getByRole('button',{name:'Close blackout dates'}).click();await signout();
   await login('admin');await page.getByRole('button',{name:'Blackouts'}).click();
   dialog=page.getByRole('dialog',{name:'Blackout dates'});await dialog.getByRole('button',{name:'Approve'}).click();await dialog.getByText('approved',{exact:true}).waitFor();await dialog.getByRole('button',{name:'Close blackout dates'}).click();
+  await page.getByRole('button',{name:/^Choose week:/}).click();await page.getByRole('dialog',{name:'Calendar'}).getByLabel('Go to date').fill('2028-01-03');await page.getByRole('button',{name:'Close calendar'}).click();
+  await page.getByRole('button',{name:/^Filters/}).click();await page.getByRole('dialog',{name:'Filters'}).getByLabel('RBT',{exact:true}).selectOption('Maya Chen');await page.getByRole('button',{name:'Done'}).click();
+  await page.getByText('Approved blackouts this week').waitFor();assert.match(await page.locator('.filtered-blackouts').innerText(),/Jan 3.*7:00p.*8:00p/);
+  await page.getByRole('button',{name:'View all blackouts'}).click();await page.getByRole('heading',{name:'Approved blackouts',exact:true}).waitFor();await page.getByRole('button',{name:'Close blackout dates'}).click();
   await page.getByRole('button',{name:'Add session',exact:true}).click();
   let edit=page.getByRole('dialog',{name:'Add a session'});
   await edit.getByLabel('Date',{exact:true}).fill('2028-01-03');

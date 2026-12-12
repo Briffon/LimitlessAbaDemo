@@ -44,3 +44,9 @@ test('cancellation and a date change show weekly hour effects and undo',()=>{
  const initial=svc.metrics(a.date);const cancel=[{id:a.id,before:a,after:{...input(a),status:'canceled' as const}}];const preview=svc.preview(cancel);assert.ok(preview.weeklyHours.find(x=>x.employee===a.rbt)!.after<preview.weeklyHours.find(x=>x.employee===a.rbt)!.before);const result=svc.apply(cancel);assert.ok(svc.metrics(a.date).assignedHours<initial.assignedHours);assert.ok(svc.metrics(a.date).canceledHours>initial.canceledHours);svc.undo(result.id);assert.equal(svc.metrics(a.date).assignedHours,initial.assignedHours);
  const move=[{id:a.id,before:a,after:{...input(a),date:'2026-12-12',start:'18:00',end:'20:00'}}];const moved=svc.apply(move);assert.equal(store.list('2026-12-07').find(x=>x.id===a.id)!.date,'2026-12-12');svc.undo(moved.id);assert.deepEqual(store.list(a.date).find(x=>x.id===a.id),a);db.close();
 });
+
+test('partial coverage splits atomically and undo restores the original occurrence',()=>{
+ const db=new DatabaseSync(':memory:'),store=createScheduleStore(db),svc=createCoverageService(db,store),before=store.list('2026-12-07').find(x=>x.rbt==='Maya Chen'&&x.date==='2026-12-07')!;
+ const second=svc.recommendations(before.id).candidates.find(c=>c.eligible&&c.employee!==before.rbt)!.employee,input={before,splitTime:'10:00',first:before.rbt!,second};
+ svc.split(input,false);assert.deepEqual(store.list(before.date).find(x=>x.id===before.id),before);const result=svc.split(input,true) as {id:number};const visits=store.list(before.date).filter(s=>s.client===before.client&&s.start>=before.start&&s.end<=before.end);assert.equal(visits.length,2);assert.equal(visits[0].end,visits[1].start);svc.undo(result.id);assert.deepEqual(store.list(before.date).find(x=>x.id===before.id),before);assert.equal(store.list(before.date).filter(s=>s.client===before.client&&s.start>=before.start&&s.end<=before.end).length,1);db.close();
+});

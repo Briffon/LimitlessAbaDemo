@@ -51,6 +51,8 @@ export async function staticApi(url:string,options?:RequestInit):Promise<any>{
   if(path==='/api/demo/reset'&&method==='POST'){admin();reset();return {ok:true}}
   const recommendation=path.match(/^\/api\/coverage\/recommendations\/(\d+)$/), undo=path.match(/^\/api\/coverage\/history\/(\d+)\/undo$/);
   if(recommendation){admin();return coverage.recommendations(Number(recommendation[1]))}
+  if(path==='/api/coverage/split/preview'&&method==='POST'){admin();return coverage.split(body,false)}
+  if(path==='/api/coverage/split/apply'&&method==='POST'){admin();return coverage.split(body,true)}
   if(path==='/api/coverage/preview'&&method==='POST'){admin();return coverage.preview(body.changes)}
   if(path==='/api/coverage/apply'&&method==='POST'){admin();return coverage.apply(body.changes)}
   if(path==='/api/coverage/metrics'){admin();return coverage.metrics(query.get('week')||localDate())}

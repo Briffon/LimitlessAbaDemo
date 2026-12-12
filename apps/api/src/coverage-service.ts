@@ -56,12 +56,32 @@ export function createCoverageService(db:DatabaseSync,store:Store){
   const clients=new Map<string,number>();for(const v of visits)if(v.status!=='canceled'&&v.rbt)clients.set(v.client,(clients.get(v.client)||0)+duration(v.start,v.end));
   return {week:mondayOf(date),assignedHours:employees.reduce((n,e)=>n+e.scheduled,0),uncovered:visits.filter(v=>v.status!=='canceled'&&(!v.rbt||v.status==='coverage')).length,canceledHours:visits.filter(v=>v.status==='canceled'&&v.rbt).reduce((n,v)=>n+duration(v.start,v.end),0),employees,clients:[...clients].map(([name,hours])=>({name,hours}))};
  }
+ function split(input:{before:Session;splitTime:string;first:string;second:string},commit:boolean){
+  const before=input?.before;if(!before||!input.first||!input.second||input.first===input.second||!/^([01]\d|2[0-3]):[0-5]\d$/.test(input.splitTime)||input.splitTime<=before.start||input.splitTime>=before.end||before.status==='canceled')throw Error('Choose two different employees and a split time within the appointment.');
+  const current=db.prepare('SELECT id,date,start,end,rbt,bcba,client,location,status,template_id AS templateId FROM schedule_sessions WHERE id=?').get(before.id) as unknown as Session|undefined;
+  if(!current||JSON.stringify(current)!==JSON.stringify(before))throw Error('The schedule changed. Refresh the preview.');
+  const first:SessionInput={...before,end:input.splitTime,rbt:input.first,status:'scheduled'},second:SessionInput={...before,start:input.splitTime,rbt:input.second,status:'scheduled'};
+  const original=metrics(before.date);
+  db.exec('BEGIN IMMEDIATE');try{
+   db.prepare("UPDATE schedule_sessions SET status='canceled' WHERE id=?").run(before.id);
+   const savedFirst=store.save(first,before.id),savedSecond=store.save(second);
+   const updated=metrics(before.date),names=new Set([before.rbt,input.first,input.second].filter((n):n is string=>!!n));const weeklyHours=updated.employees.filter(e=>names.has(e.name)).map(e=>({employee:e.name,week:updated.week,before:original.employees.find(x=>x.name===e.name)?.scheduled||0,after:e.scheduled,max:e.max}));const details={before,first,second,weeklyHours,hours:{},remainingGaps:0,recurrence:'Only this dated occurrence is split; other weeks are unchanged.'};
+   if(!commit){db.exec('ROLLBACK');return details}
+   const id=Number(db.prepare('INSERT INTO coverage_history(created_at,changes_json) VALUES(?,?)').run(new Date().toISOString(),JSON.stringify({kind:'split',before,first:savedFirst,second:savedSecond})).lastInsertRowid);db.exec('COMMIT');return {...details,id};
+  }catch(e){db.exec('ROLLBACK');throw e}
+ }
  function history(){return db.prepare('SELECT id,created_at AS createdAt,undone FROM coverage_history ORDER BY id DESC LIMIT 50').all()}
  function undo(id:number){
   const record=db.prepare('SELECT changes_json,undone FROM coverage_history WHERE id=?').get(id) as {changes_json:string;undone:number}|undefined;if(!record||record.undone)throw Error('Change not found or already undone.');
-  const changes=JSON.parse(record.changes_json) as Change[];
+  const parsed=JSON.parse(record.changes_json) as Change[]|{kind:'split';before:Session;first:Session;second:Session};
+  if(!Array.isArray(parsed)){
+   if(parsed.kind!=='split')throw Error('Unknown history record.');
+   for(const expected of [parsed.first,parsed.second]){const current=db.prepare('SELECT id,date,start,end,rbt,bcba,client,location,status,template_id AS templateId FROM schedule_sessions WHERE id=?').get(expected.id) as unknown as Session|undefined;if(!current||JSON.stringify(current)!==JSON.stringify(expected))throw Error('A changed session has since been edited; cannot undo safely.')}
+   db.exec('BEGIN IMMEDIATE');try{store.remove(parsed.second.id);store.save(parsed.before,parsed.before.id);db.prepare('UPDATE coverage_history SET undone=1 WHERE id=?').run(id);db.exec('COMMIT');return}catch(e){db.exec('ROLLBACK');throw e}
+  }
+  const changes=parsed;
   for(const c of changes){const current=db.prepare('SELECT id,date,start,end,rbt,bcba,client,location,status,template_id AS templateId FROM schedule_sessions WHERE id=?').get(c.id) as unknown as Session|undefined;if(!current||(['date','start','end','rbt','bcba','client','location','status'] as const).some(key=>current[key]!==c.after[key]))throw Error('A changed session has since been edited; cannot undo safely.');store.list(c.before.date)}
   db.exec('BEGIN IMMEDIATE');try{for(const c of changes)db.prepare("UPDATE schedule_sessions SET status='canceled' WHERE id=?").run(c.id);for(const c of changes)store.save(c.before,c.id);db.prepare('UPDATE coverage_history SET undone=1 WHERE id=?').run(id);db.exec('COMMIT')}catch(e){db.exec('ROLLBACK');throw e}
  }
- return {recommendations,preview,apply,history,undo,metrics};
+ return {recommendations,preview,apply,history,undo,metrics,split};
 }

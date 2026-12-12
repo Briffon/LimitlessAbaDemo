@@ -9,14 +9,14 @@
 ## Prioritized acceptance checklist
 - [x] Audit data, recurrence, conflicts and Pages with reproducible statistics.
 - [x] Add deterministic candidate scoring, client-overlap enforcement and initial single-appointment Coverage Center in both demo modes.
-- [x] Add atomic batch service with preview validation, stale-change detection, history and undo; UI supports individual replacement, cancellation and date/time changes, multi-day callout drafts and two-appointment swaps. Previews show per-week hours and overtime risk.
+- [x] Add atomic batch service with preview validation, stale-change detection, history and undo; UI supports individual replacement, cancellation and date/time changes, partial-session splits, multi-day callout drafts and two-appointment swaps. Previews show per-week hours and overtime risk.
 - [ ] Replace provisional fictional hour/qualification assumptions with comprehensive policy and profile data; enforce consistently in all editing paths. A fictional intake now has specific qualification and exclusion rules shared by recommendations and schedule saves; maximum weekly hours are now enforced in both paths. Break and comprehensive overtime policies remain outstanding.
 - [ ] Model varied fictional staff/client constraints and >=30 consecutive days with >=4 operational weeks, consistent recurring assignments and deliberate isolated scenarios.
 - [x] Reset owned demo tables to a reproducible five-week baseline, preserving unrelated tables, in both API and Pages; reset clears demo edits and requests after explicit confirmation.
 - [ ] Implement deterministic, configurable eligibility and explanations; enforce the same constraints on writes.
 - [ ] Build coverage workflow supporting appointment/day/multiday changes, splits, swaps, cancellations, intake and administrative alternatives.
 - [ ] Preview affected assignments, hours, warnings, recurrence and gaps; atomic approval, history, rollback and reset.
-- [ ] Implement all 15 reproducible scenarios with in-app instructions and resolution. Three initial selectors exist: multi-client callout, qualified new intake, and assignment swap; the other scenarios remain outstanding.
+- [ ] Implement all 15 reproducible scenarios with in-app instructions and resolution. Four initial selectors exist: multi-client callout, qualified new intake, assignment swap and partial-session split; the other scenarios remain outstanding.
 - [ ] Add filtered operational metrics and integrate calendar/profiles.
 - [ ] Validate unit, integration, permissions, desktop/mobile and Pages; run existing tests, typecheck and builds.
 - [ ] Document results, limitations and scenario demonstrations; explicit scoped status and local commits.

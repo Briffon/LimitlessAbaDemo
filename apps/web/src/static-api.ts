@@ -2,6 +2,7 @@ import initSqlJs,{type Database,type SqlValue} from 'sql.js';
 import wasmUrl from 'sql.js/dist/sql-wasm.wasm?url';
 import type {DatabaseSync} from 'node:sqlite';
 import {createScheduleStore,mondayOf} from '../../api/src/schedule.ts';
+import {createCoverageService} from '../../api/src/coverage-service.ts';
 import {users,type User} from '../../api/src/accounts.ts';
 import {seedRestrictionExamples} from '../../api/src/restriction-demo.ts';
 import {seedAvailabilityDistribution} from '../../api/src/availability-demo.ts';
@@ -23,18 +24,18 @@ const ready=(async()=>{
  const SQL=await initSqlJs({locateFile:()=>wasmUrl});
  const saved=localStorage.getItem(DB_KEY);
  const db=saved?new SQL.Database(Uint8Array.from(atob(saved),c=>c.charCodeAt(0))):new SQL.Database();
- const database=adapt(db),store=createScheduleStore(database);
+ const database=adapt(db),store=createScheduleStore(database),coverage=createCoverageService(database,store);
  if(!saved){const date=localDate();seedRestrictionExamples(database,date);seedAvailabilityDistribution(database,date)}
  function persist(){const bytes=db.export();let binary='';for(let i=0;i<bytes.length;i+=0x8000)binary+=String.fromCharCode(...bytes.subarray(i,i+0x8000));localStorage.setItem(DB_KEY,btoa(binary))}
  persist();
- return {store,persist};
+ return {store,coverage,persist};
 })();
 function current(){return users.find(u=>u.username===sessionStorage.getItem(USER_KEY))}
 function requireUser(){const u=current();if(!u)throw Error('Sign in required.');return u}
 function admin(){const u=requireUser();if(u.role!=='admin')throw Error('Admin access required.');return u}
 function employee(){const u=requireUser();if(u.role!=='employee')throw Error('Employees submit their own requests.');return u}
 export async function staticApi(url:string,options?:RequestInit):Promise<any>{
- const {store,persist}=await ready;
+ const {store,coverage,persist}=await ready;
  const parsed=new URL(url,location.origin),path=parsed.pathname,method=options?.method||'GET',query=parsed.searchParams;
  const body=options?.body?JSON.parse(String(options.body)):{};
  const review=path.match(/^\/api\/(time-off|restrictions|blackouts|exemptions)\/(\d+)\/review$/);
@@ -46,6 +47,12 @@ export async function staticApi(url:string,options?:RequestInit):Promise<any>{
   if(path==='/api/logout'&&method==='POST'){sessionStorage.removeItem(USER_KEY);return null}
   if(path==='/api/me')return requireUser();
   const user=requireUser();
+  const recommendation=path.match(/^\/api\/coverage\/recommendations\/(\d+)$/), undo=path.match(/^\/api\/coverage\/history\/(\d+)\/undo$/);
+  if(recommendation){admin();return coverage.recommendations(Number(recommendation[1]))}
+  if(path==='/api/coverage/preview'&&method==='POST'){admin();return coverage.preview(body.changes)}
+  if(path==='/api/coverage/apply'&&method==='POST'){admin();return coverage.apply(body.changes)}
+  if(path==='/api/coverage/history'){admin();return coverage.history()}
+  if(undo&&method==='POST'){admin();coverage.undo(Number(undo[1]));return {ok:true}}
   if(path==='/api/master'){admin();return store.master()}
   if(path==='/api/sessions'&&method==='GET'){const date=query.get('week')||localDate(),sessions=store.list(date);return {week:mondayOf(date),sessions:user.role==='admin'?sessions:sessions.filter(v=>v.rbt===user.name||v.bcba===user.name)}}
   if(path==='/api/sessions'&&method==='POST'){admin();return store.save(body)}

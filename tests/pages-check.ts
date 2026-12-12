@@ -22,6 +22,11 @@ test('static Pages demo works without an API server and persists fictional edits
   await page.reload();await page.getByRole('heading',{name:'Time off',exact:true}).waitFor();await page.getByText('approved',{exact:true}).waitFor();
   await page.getByRole('link',{name:'← Schedule'}).click();await page.getByRole('button',{name:'Add session',exact:true}).click();const dialog=page.getByRole('dialog',{name:'Add a session'});
   await dialog.getByLabel('Date',{exact:true}).fill('2030-01-07');await dialog.getByLabel('Start time').fill('19:00');await dialog.getByLabel('End time').fill('20:00');await dialog.getByLabel('Assigned RBT').selectOption('Maya Chen');await dialog.getByText('Maya Chen has approved time off.').waitFor();
+  await dialog.getByRole('button',{name:'Close dialog'}).click();
+  await page.getByRole('button',{name:'Coverage Center'}).click();await page.getByRole('heading',{name:'Coverage Center'}).waitFor();
+  const appointments=page.getByLabel('Appointment');await appointments.locator('option').nth(1).waitFor({state:'attached'});await appointments.selectOption({index:1});
+  const replacements=page.getByLabel('Replacement');await replacements.locator('option').nth(1).waitFor({state:'attached'});await replacements.selectOption({index:1});
+  await page.getByRole('button',{name:'Preview change'}).click();await page.getByRole('heading',{name:'Change preview'}).waitFor();await page.getByRole('button',{name:'Approve and apply'}).click();await page.getByText('Change applied. You can undo it from history.').waitFor();await page.getByRole('button',{name:'Undo'}).click();await page.getByText('Change undone.').waitFor();
   assert.deepEqual(errors,[]);
  }finally{await browser.close();await new Promise<void>(r=>server.close(()=>r()))}
 });

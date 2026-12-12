@@ -1,0 +1,23 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {DatabaseSync} from 'node:sqlite';
+import {createScheduleStore,type Session} from './schedule.ts';
+import {createCoverageService} from './coverage-service.ts';
+const input=(s:Session)=>({date:s.date,start:s.start,end:s.end,rbt:s.rbt,bcba:s.bcba,client:s.client,location:s.location,status:s.status});
+test('coverage batch applies atomically and can be undone',()=>{
+ const db=new DatabaseSync(':memory:'),store=createScheduleStore(db),svc=createCoverageService(db,store),sessions=store.list('2026-12-07');
+ const a=sessions.find(x=>x.rbt&&x.status==='scheduled')!;
+ const changes=[{id:a.id,before:a,after:{...input(a),rbt:null,status:'coverage' as const}}];
+ const result=svc.apply(changes);assert.equal(store.list(a.date).find(x=>x.id===a.id)!.rbt,null);svc.undo(result.id);assert.deepEqual(store.list(a.date).find(x=>x.id===a.id),a);assert.throws(()=>svc.undo(result.id));db.close();
+});
+test('failed batch rolls back every change and stale previews fail',()=>{
+ const db=new DatabaseSync(':memory:'),store=createScheduleStore(db),svc=createCoverageService(db,store),sessions=store.list('2026-12-07');
+ const a=sessions.find(x=>x.rbt&&x.status==='scheduled')!,b=sessions.find(x=>x.date===a.date&&x.id!==a.id&&x.status==='scheduled')!;
+ const changes=[{id:a.id,before:a,after:{...input(a),rbt:null,status:'coverage' as const}},{id:b.id,before:b,after:{...input(b),start:'18:00',end:'09:00'}}];
+ assert.throws(()=>svc.apply(changes));assert.deepEqual(store.list(a.date).find(x=>x.id===a.id),a);assert.equal(svc.history().length,0);
+ store.save({...input(a),rbt:null,status:'coverage'},a.id);assert.throws(()=>svc.preview(changes),/changed/);db.close();
+});
+test('client overlap is rejected on save',()=>{
+ const db=new DatabaseSync(':memory:'),store=createScheduleStore(db),a=store.list('2026-12-07').find(x=>x.rbt)!;
+ assert.throws(()=>store.save({...input(a),rbt:null}),/client already has an overlapping/);db.close();
+});

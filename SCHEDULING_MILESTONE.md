@@ -8,7 +8,9 @@
 
 ## Prioritized acceptance checklist
 - [x] Audit data, recurrence, conflicts and Pages with reproducible statistics.
-- [x] Add standalone deterministic candidate scoring and client-overlap enforcement; integration remains outstanding.
+- [x] Add deterministic candidate scoring, client-overlap enforcement and initial single-appointment Coverage Center in both demo modes.
+- [x] Add atomic batch service with preview validation, stale-change detection, history and undo; UI exposes single changes only.
+- [ ] Replace provisional fictional hour/qualification assumptions with comprehensive policy and profile data; enforce consistently in all editing paths.
 - [ ] Model varied fictional staff/client constraints and >=30 consecutive days with >=4 operational weeks, consistent recurring assignments and deliberate isolated scenarios.
 - [ ] Implement deterministic, configurable eligibility and explanations; enforce the same constraints on writes.
 - [ ] Build coverage workflow supporting appointment/day/multiday changes, splits, swaps, cancellations, intake and administrative alternatives.
@@ -17,3 +19,7 @@
 - [ ] Add filtered operational metrics and integrate calendar/profiles.
 - [ ] Validate unit, integration, permissions, desktop/mobile and Pages; run existing tests, typecheck and builds.
 - [ ] Document results, limitations and scenario demonstrations; explicit scoped status and local commits.
+
+## Increment validation
+- 29 API tests passed; production and Pages builds passed. Browser suite 3/3 and static Pages browser flow passed, including coverage preview, approval and undo. Mobile navigation overflow introduced by the new tab was fixed.
+- Five-week sample is generated on demand; it is not a resettable, scenario-rich dataset. Current coverage UI does not fulfill the full scenario library or multi-appointment requirements.

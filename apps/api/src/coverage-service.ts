@@ -1,0 +1,61 @@
+import type {DatabaseSync} from 'node:sqlite';
+import {users} from './accounts.ts';
+import {duration,type Session,type SessionInput,type createScheduleStore} from './schedule.ts';
+import {recommendCoverage,type CoverageClient,type CoverageEmployee} from './coverage.ts';
+
+type Store=ReturnType<typeof createScheduleStore>;
+type Change={id:number;before:Session;after:SessionInput};
+export function createCoverageService(db:DatabaseSync,store:Store){
+ db.exec(`CREATE TABLE IF NOT EXISTS coverage_history(id INTEGER PRIMARY KEY, created_at TEXT NOT NULL, changes_json TEXT NOT NULL, undone INTEGER NOT NULL DEFAULT 0)`);
+ function snapshot(date:string){return store.list(date)}
+ function profiles(sessions:Session[]):CoverageEmployee[]{
+  return users.filter(u=>u.discipline==='RBT').map((u,i)=>({name:u.name,qualifications:['RBT',...(i%3===0?['behavior-support']:[])],targetHours:i%4===0?24:36,maxHours:i%4===0?36:40,availableDays:[1,2,3,4,5,6],start:'08:00',end:'18:00'}));
+ }
+ function client(name:string):CoverageClient{
+  const rows=store.master().filter(x=>x.client===name&&x.rbt),counts=new Map<string,number>();for(const row of rows)counts.set(row.rbt!,1+(counts.get(row.rbt!)||0));
+  const ranked=[...counts].sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0]));return {name,requiredQualifications:['RBT'],excludedEmployees:[],primary:ranked[0]?.[0],secondary:ranked[1]?.[0]};
+ }
+ function recommendations(id:number){
+  const row=db.prepare('SELECT id,date,start,end,rbt,bcba,client,location,status,template_id AS templateId FROM schedule_sessions WHERE id=?').get(id) as unknown as Session|undefined;
+  if(!row)throw Error('Session not found.');
+  const sessions=snapshot(row.date),request={date:row.date,start:row.start,end:row.end,client:row.client,excludeId:row.id};
+  const candidates=recommendCoverage(request,profiles(sessions),client(row.client),sessions,(employee,p)=>[...(store.timeOff.onLeave(employee,p.date)?['Approved time off']:[]),...(store.blackouts.blocked({...p,employee})?['Approved availability restriction']:[])]);
+  return {session:row,candidates};
+ }
+ function summary(changes:Change[]){
+  if(!Array.isArray(changes)||!changes.length||changes.length>100)throw Error('Choose 1–100 changes.');
+  if(new Set(changes.map(c=>c.id)).size!==changes.length)throw Error('Each session may occur once.');
+  const rows: Array<{before:Session;after:SessionInput}>=[];
+  for(const change of changes){const current=db.prepare('SELECT id,date,start,end,rbt,bcba,client,location,status,template_id AS templateId FROM schedule_sessions WHERE id=?').get(change.id) as unknown as Session|undefined;if(!current||JSON.stringify(current)!==JSON.stringify(change.before))throw Error('The schedule changed. Refresh the preview.');rows.push({before:current,after:change.after})}
+  const hours:Record<string,number>={};for(const {before,after} of rows){if(before.rbt&&before.status!=='canceled')hours[before.rbt]=(hours[before.rbt]||0)-duration(before.start,before.end);if(after.rbt&&after.status!=='canceled')hours[after.rbt]=(hours[after.rbt]||0)+duration(after.start,after.end)}
+  return {changes:rows,hours,remainingGaps:rows.filter(x=>x.after.status!=='canceled'&&!x.after.rbt).length,recurrence:'Only the selected dated occurrences change; templates and other weeks are unchanged.'};
+ }
+ function execute(changes:Change[],commit:boolean){
+  const result=summary(changes);for(const c of changes)store.list(c.after.date);
+  db.exec('BEGIN IMMEDIATE');try{
+   summary(changes);
+   for(const c of changes)db.prepare("UPDATE schedule_sessions SET status='canceled' WHERE id=?").run(c.id);
+   for(const c of changes){
+    if(c.after.rbt && c.after.status!=='canceled'){
+     const sessions=store.list(c.after.date),request={date:c.after.date,start:c.after.start,end:c.after.end,client:c.after.client,excludeId:c.id};
+     const candidate=recommendCoverage(request,profiles(sessions),client(c.after.client),sessions,(employee,p)=>[...(store.timeOff.onLeave(employee,p.date)?['Approved time off']:[]),...(store.blackouts.blocked({...p,employee})?['Approved availability restriction']:[])]).find(x=>x.employee===c.after.rbt);
+     if(!candidate||!candidate.eligible)throw Error('Employee is not eligible: '+(candidate?.reasons.join('; ')||'unknown employee'));
+    }
+    store.save(c.after,c.id);
+   }
+   if(!commit){db.exec('ROLLBACK');return result}
+   const id=Number(db.prepare('INSERT INTO coverage_history(created_at,changes_json) VALUES(?,?)').run(new Date().toISOString(),JSON.stringify(changes)).lastInsertRowid);
+   db.exec('COMMIT');return {...result,id};
+  }catch(e){db.exec('ROLLBACK');throw e}
+ }
+ function preview(changes:Change[]){return execute(changes,false)}
+ function apply(changes:Change[]){return execute(changes,true) as ReturnType<typeof summary>&{id:number}}
+ function history(){return db.prepare('SELECT id,created_at AS createdAt,undone FROM coverage_history ORDER BY id DESC LIMIT 50').all()}
+ function undo(id:number){
+  const record=db.prepare('SELECT changes_json,undone FROM coverage_history WHERE id=?').get(id) as {changes_json:string;undone:number}|undefined;if(!record||record.undone)throw Error('Change not found or already undone.');
+  const changes=JSON.parse(record.changes_json) as Change[];
+  for(const c of changes){const current=db.prepare('SELECT id,date,start,end,rbt,bcba,client,location,status,template_id AS templateId FROM schedule_sessions WHERE id=?').get(c.id) as unknown as Session|undefined;if(!current||(['date','start','end','rbt','bcba','client','location','status'] as const).some(key=>current[key]!==c.after[key]))throw Error('A changed session has since been edited; cannot undo safely.');store.list(c.before.date)}
+  db.exec('BEGIN IMMEDIATE');try{for(const c of changes)db.prepare("UPDATE schedule_sessions SET status='canceled' WHERE id=?").run(c.id);for(const c of changes)store.save(c.before,c.id);db.prepare('UPDATE coverage_history SET undone=1 WHERE id=?').run(id);db.exec('COMMIT')}catch(e){db.exec('ROLLBACK');throw e}
+ }
+ return {recommendations,preview,apply,history,undo};
+}

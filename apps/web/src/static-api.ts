@@ -49,6 +49,10 @@ export async function staticApi(url:string,options?:RequestInit):Promise<any>{
   if(path==='/api/demo/reset'&&method==='POST'){admin();reset(body.scenario==='saturday'?'saturday':body.scenario==='exception'?'exception':undefined);return {ok:true}}
   const recommendation=path.match(/^\/api\/coverage\/recommendations\/(\d+)$/), undo=path.match(/^\/api\/coverage\/history\/(\d+)\/undo$/);
   if(recommendation){admin();return coverage.recommendations(Number(recommendation[1]))}
+  if(path==='/api/coverage/delete/preview'&&method==='POST'){admin();return coverage.deleteAppointment(body.before,false)}
+  if(path==='/api/coverage/delete/apply'&&method==='POST'){admin();return coverage.deleteAppointment(body.before,true)}
+  if(path==='/api/coverage/create/preview'&&method==='POST'){admin();return coverage.createAppointment(body,false)}
+  if(path==='/api/coverage/create/apply'&&method==='POST'){admin();return coverage.createAppointment(body,true)}
   if(path==='/api/coverage/split/preview'&&method==='POST'){admin();return coverage.split(body,false)}
   if(path==='/api/coverage/split/apply'&&method==='POST'){admin();return coverage.split(body,true)}
   if(path==='/api/coverage/preview'&&method==='POST'){admin();return coverage.preview(body.changes)}

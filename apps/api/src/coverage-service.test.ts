@@ -55,3 +55,12 @@ test('moving selected recurring occurrences leaves unrelated appointments unchan
  const db=new DatabaseSync(':memory:'),store=createScheduleStore(db),svc=createCoverageService(db,store),weeks=Array.from({length:5},(_,i)=>store.list(addDays('2026-12-07',7*i))),target=weeks[0].find(s=>s.rbt==='Maya Chen'&&s.date==='2026-12-07')!,rows=weeks.flat(),selected=rows.filter(s=>s.templateId===target.templateId),other=rows.find(s=>s.id!==target.id&&s.templateId!==target.templateId)!;
  const changes=selected.map(before=>({id:before.id,before,after:{...input(before),start:'19:00',end:'21:00'}}));assert.equal(changes.length,5);const applied=svc.apply(changes);assert.deepEqual(store.list(other.date).find(s=>s.id===other.id),other);svc.undo(applied.id);assert.deepEqual(store.list(target.date).find(s=>s.id===target.id),target);db.close();
 });
+
+test('new appointment preview, approval and undo are transactional',()=>{
+ const db=new DatabaseSync(':memory:'),store=createScheduleStore(db),svc=createCoverageService(db,store),before=store.list('2026-12-07').length,input={date:'2026-12-12',start:'19:00',end:'20:00',rbt:'Maya Chen',bcba:'Dr. Elena Rivera',client:'Fictional new client',location:'North Clinic',status:'scheduled' as const};
+ svc.createAppointment(input,false);assert.equal(store.list(input.date).length,before);const applied=svc.createAppointment(input,true) as {id:number};assert.equal(store.list(input.date).length,before+1);svc.undo(applied.id);assert.equal(store.list(input.date).length,before);db.close();
+});
+
+test('remove and undo preserves the original ID and template',()=>{
+ const db=new DatabaseSync(':memory:'),store=createScheduleStore(db),svc=createCoverageService(db,store),before=store.list('2026-12-07')[0];svc.deleteAppointment(before,false);assert.deepEqual(store.list(before.date).find(x=>x.id===before.id),before);const result=svc.deleteAppointment(before,true) as {id:number};assert.equal(store.list(before.date).find(x=>x.id===before.id),undefined);svc.undo(result.id);assert.deepEqual(store.list(before.date).find(x=>x.id===before.id),before);db.close();
+});

@@ -9,10 +9,18 @@
 - [x] API tests, browser interaction tests, build and audit.
 - [x] Connect the private GitHub repository and push local commits.
 
-Teams, AI, Excel, requests, production authentication and deployment are deliberately outside this milestone.
+Teams, AI, Excel, production authentication and deployment remain outside this milestone. Blackout and exemption requests were added as a subsequent demo feature.
 
 ## Follow-up: demo roles and week selection
 
 - [x] Demo admin and employee sign-in with server-side role checks.
 - [x] Employee-specific schedules; date picker and week navigation.
 - [x] Hide the master schedule view while retaining fictional recurring samples.
+
+
+## Follow-up: blackout dates
+
+- [x] Employee full-day and time-specific requests with manager review.
+- [x] Block overlapping RBT and BCBA assignments; require existing conflicts to be resolved before approval.
+- [x] Employee-approved or employee-granted exceptions and recorded availability suggestions.
+- [x] SQLite persistence, permission, scheduling, and browser workflow tests.

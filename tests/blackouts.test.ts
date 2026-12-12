@@ -1,0 +1,43 @@
+import {test} from 'node:test';
+import {strict as assert} from 'node:assert';
+import {DatabaseSync} from 'node:sqlite';
+import {createApp} from '../apps/api/src/app.ts';
+import {createServer} from 'vite';
+import {chromium} from '@playwright/test';
+
+test('employees and managers review blackouts and employee-approved exemptions',async()=>{
+ const browser=await chromium.launch({headless:true}),db=new DatabaseSync(':memory:');
+ const server=createApp(db).listen(0,'127.0.0.1');await new Promise<void>(r=>server.once('listening',r));
+ const addr=server.address();if(!addr||typeof addr==='string')throw Error('API unavailable');
+ const vite=await createServer({configFile:'apps/web/vite.config.ts',root:'apps/web',server:{host:'127.0.0.1',port:0,proxy:{'/api':'http://127.0.0.1:'+addr.port}}});
+ await vite.listen();const ui=vite.httpServer!.address();if(!ui||typeof ui==='string')throw Error('UI unavailable');
+ const page=await browser.newPage({viewport:{width:390,height:844}});
+ async function login(name:string){await page.getByLabel('Username').fill(name);await page.getByLabel('Password',{exact:true}).fill('demo123');await page.getByRole('button',{name:'Sign in'}).click();await page.getByRole('button',{name:'Blackouts'}).waitFor()}
+ async function signout(){await page.getByRole('button',{name:'Sign out'}).click();await page.getByLabel('Username').waitFor()}
+ try{
+  await page.goto('http://127.0.0.1:'+ui.port);await login('maya');
+  await page.getByRole('button',{name:'Blackouts'}).click();
+  let dialog=page.getByRole('dialog',{name:'Blackout dates'});
+  await dialog.getByLabel('Date',{exact:true}).fill('2028-01-03');
+  await dialog.getByLabel('All day').uncheck();
+  await dialog.getByLabel('From').fill('19:00');await dialog.getByLabel('Until').fill('20:00');
+  await dialog.getByRole('button',{name:'Submit request'}).click();
+  await dialog.getByText('pending',{exact:true}).waitFor();
+  await dialog.getByRole('button',{name:'Close blackout dates'}).click();await signout();
+  await login('admin');await page.getByRole('button',{name:'Blackouts'}).click();
+  dialog=page.getByRole('dialog',{name:'Blackout dates'});await dialog.getByRole('button',{name:'Approve'}).click();await dialog.getByText('approved',{exact:true}).waitFor();await dialog.getByRole('button',{name:'Close blackout dates'}).click();
+  await page.getByRole('button',{name:'Add session',exact:true}).click();
+  let edit=page.getByRole('dialog',{name:'Add a session'});
+  await edit.getByLabel('Date',{exact:true}).fill('2028-01-03');
+  await edit.getByLabel('Start time').fill('19:00');await edit.getByLabel('End time').fill('20:00');await edit.getByLabel('Assigned RBT').selectOption('Maya Chen');
+  await edit.getByText(/has an approved blackout/).waitFor();
+  assert.match(await edit.innerText(),/Available alternatives:/);
+  await edit.getByRole('button',{name:'Request exemption'}).click();
+  await edit.getByText(/Exemption requested/).waitFor();await edit.getByRole('button',{name:'Cancel',exact:true}).click();await signout();
+  await login('maya');await page.getByRole('button',{name:'Blackouts'}).click();dialog=page.getByRole('dialog',{name:'Blackout dates'});await dialog.getByRole('button',{name:'Approve'}).click();await dialog.getByRole('button',{name:'Close blackout dates'}).click();await signout();
+  await login('admin');await page.getByRole('button',{name:'Add session',exact:true}).click();edit=page.getByRole('dialog',{name:'Add a session'});
+  await edit.getByLabel('Date',{exact:true}).fill('2028-01-03');await edit.getByLabel('Start time').fill('19:00');await edit.getByLabel('End time').fill('20:00');await edit.getByLabel('Assigned RBT').selectOption('Maya Chen');
+  await edit.getByRole('button',{name:'Save session'}).click();await edit.waitFor({state:'hidden'});
+  assert.equal(await page.getByRole('dialog',{name:'Add a session'}).count(),0);
+ }finally{await browser.close();await vite.close();await new Promise<void>(r=>server.close(()=>r()));db.close()}
+});

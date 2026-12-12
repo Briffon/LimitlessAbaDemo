@@ -6,7 +6,7 @@
     "dev": "concurrently -k \"tsx watch apps/api/src/server.ts\" \"vite --config apps/web/vite.config.ts apps/web\"",
     "build": "tsc --noEmit && vite build --config apps/web/vite.config.ts apps/web",
     "test": "node --experimental-strip-types --test apps/api/src/*.test.ts",
-    "test:ui": "node --experimental-strip-types --test tests/dashboard.test.ts"
+    "test:ui": "node --experimental-strip-types --test tests/*.test.ts"
   },
   "keywords": [],
   "author": "",

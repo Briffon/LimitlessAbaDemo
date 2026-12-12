@@ -39,3 +39,5 @@ Teams, AI, Excel, production authentication and deployment remain outside this m
 - [x] Date-specific employee-approved exceptions and fictional recurring examples.
 
 - [x] Provide varied recurring availability examples for about one quarter of fictional employees without changing existing sessions.
+
+- [x] Move recurring unavailability management to its own responsive page.

@@ -530,3 +530,26 @@ footer{margin:14px;color:var(--muted)}
 .filtered-blackouts button{margin-left:auto;color:var(--accent);font-size:.8rem}
 @media(max-width:500px){.filtered-blackouts{padding:10px 12px}.filtered-blackouts button{margin-left:0}}
 .restriction-days{display:flex;flex-wrap:wrap;gap:6px;border:0;padding:0;margin:12px 0}.restriction-days legend{font-weight:600;margin-bottom:7px}.blackout-form .restriction-days label{display:flex;align-items:center;gap:4px;margin:0;padding:6px;border:1px solid var(--line);border-radius:6px}.restriction-days input{width:auto}
+/* Recurring unavailability workspace */
+.unavailability-page{max-width:1220px;margin:0 auto;padding:32px 28px 64px}
+.unavailability-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:20px;margin-bottom:26px}
+.unavailability-heading h1{margin:0;font-size:26px;letter-spacing:-.03em;color:var(--text)}
+.unavailability-heading p{margin:7px 0 0;color:var(--muted);font-size:.9rem;line-height:1.5}
+.unavailability-back{display:inline-flex;align-items:center;white-space:nowrap;text-decoration:none;padding:10px 14px}
+.unavailability-content{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-items:start}
+.unavailability-content>.blackout-list,.unavailability-content>.blackout-form{margin:0;padding:20px;border:1px solid var(--line);background:var(--surface);border-radius:12px;min-width:0}
+.unavailability-content>.error{grid-column:1/-1}
+.unavailability-content h3{margin:0 0 8px;font-size:1rem;color:var(--text)}
+.unavailability-content p{font-size:.85rem;line-height:1.5;color:var(--muted)}
+.unavailability-content .blackout-row{padding:14px 0;align-items:center}
+.unavailability-content .blackout-row:first-of-type{margin-top:14px}
+.unavailability-content .blackout-row strong{color:var(--text)}
+.unavailability-content .blackout-row span{color:var(--muted)}
+.unavailability-content .blackout-form label{color:var(--text);font-size:.85rem}
+.unavailability-content .blackout-form input:not([type=checkbox]){width:100%}
+.unavailability-content .blackout-form>.primary{margin-top:12px}
+.unavailability-content .legacy-restrictions summary{cursor:pointer;color:var(--text);font-weight:600}
+.unavailability-content .blackout-review button{border:1px solid var(--line);border-radius:7px;background:var(--surface2);color:var(--text)}
+@media(max-width:760px){.unavailability-page{padding:22px 16px 44px}.unavailability-content{grid-template-columns:1fr}.unavailability-heading{margin-bottom:18px}.unavailability-heading h1{font-size:23px}}
+@media(max-width:500px){.unavailability-page{padding:18px 12px 36px}.unavailability-content>.blackout-list,.unavailability-content>.blackout-form{padding:16px}.unavailability-heading p{font-size:.8rem}.unavailability-back{padding:8px;font-size:.75rem}.top-actions .blackouts-open{font-size:.7rem;letter-spacing:-.02em}}
+@media(max-width:500px){.unavailability-content .blackout-row{align-items:flex-start}}

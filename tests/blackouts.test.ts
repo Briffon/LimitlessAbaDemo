@@ -31,13 +31,13 @@ test('employees and managers review blackouts and employee-approved exemptions',
   await page.getByText('Unavailability this week').waitFor();assert.match(await page.locator('.weekly-rbt-summary .filtered-blackouts').innerText(),/Every Mon.*7:00p.*8:00p/);
   await page.getByRole('button',{name:'Previous week'}).click();
   await page.getByText('No unavailable days this week.').waitFor();
-  assert.match(await page.locator('.weekly-rbt-summary .filtered-blackouts').innerText(),/Next Mon, Jan 3, 2028.*Every Mon.*7:00p.*8:00p.*Effective Jan 3, 2028/);
+  assert.match(await page.locator('.weekly-rbt-summary .filtered-blackouts').innerText(),/Next Mon, Jan 3, 2028.*Every Mon.*7:00p.*8:00p .*Starts Jan 3, 2028.*No end date/);
   await page.getByRole('button',{name:'Next week'}).click();
   await page.getByText('No unavailable days this week.').waitFor({state:'hidden'});
   assert.ok(await page.locator('.weekly-rbt-summary .weekly-total-value').isVisible());
   for(const width of [320,390,800,1440]){await page.setViewportSize({width,height:844});const sizes=await page.evaluate(()=>({width:document.documentElement.scrollWidth,viewport:innerWidth}));assert.ok(sizes.width<=sizes.viewport+1,JSON.stringify(sizes));assert.ok(await page.locator('.weekly-rbt-summary .filtered-blackouts').isVisible())}
   await page.setViewportSize({width:390,height:844});
-  await page.getByRole('button',{name:'View all restrictions'}).click();await page.getByRole('heading',{name:'Recurring unavailability',exact:true}).waitFor();
+  await page.getByRole('button',{name:'View all restrictions'}).click();await page.getByRole('heading',{name:'Recurring unavailability',exact:true}).waitFor();assert.match(await page.locator('.unavailability-page').innerText(),/Starts Jan 3, 2028.*No end date/);
   for(const width of [320,390,800,1440]){await page.setViewportSize({width,height:844});const sizes=await page.evaluate(()=>({width:document.documentElement.scrollWidth,viewport:innerWidth}));assert.ok(sizes.width<=sizes.viewport+1,JSON.stringify(sizes));if(process.env.DEMO_SCREENSHOT&&width===390)await page.screenshot({path:process.env.DEMO_SCREENSHOT,fullPage:true})}
   await page.reload();await page.getByRole('heading',{name:'Unavailability',exact:true}).waitFor();assert.match(page.url(),/#unavailability$/);await page.setViewportSize({width:390,height:844});await page.getByRole('link',{name:'← Schedule'}).click();
   await page.getByRole('button',{name:'Add session',exact:true}).click();

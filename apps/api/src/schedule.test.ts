@@ -129,3 +129,9 @@ test('all admin session fields survive database reopen and deletion stays delete
   assert.equal(store.list(edited.date).some(s=>s.id===created.id),false);
  }finally{db.close();rmSync(dir,{recursive:true,force:true})}
 });
+
+test('recurring generation leaves invalid assignments open and cancels incompatible client overlaps',()=>{
+ const db=new DatabaseSync(':memory:'),store=createScheduleStore(db);db.exec('DELETE FROM master_sessions');const insert=db.prepare('INSERT INTO master_sessions(weekday,start,end,rbt,bcba,client,location,recurrence) VALUES(?,?,?,?,?,?,?,?)');
+ insert.run(0,'08:00','12:00','Maya Chen','Dr. Elena Rivera','Fictional Client A','North Clinic','weekly');insert.run(0,'12:00','15:00','Maya Chen','Dr. Elena Rivera','Fictional Client B','North Clinic','weekly');insert.run(0,'10:00','11:00','Jordan Ellis','Dr. Elena Rivera','Fictional Client A','North Clinic','weekly');insert.run(1,'02:00','03:00','Maya Chen','Dr. Elena Rivera','Fictional Client C','North Clinic','weekly');
+ const rows=store.list('2026-12-07');assert.equal(rows.find(v=>v.client==='Fictional Client A'&&v.start==='08:00')?.status,'scheduled');assert.equal(rows.find(v=>v.client==='Fictional Client A'&&v.start==='10:00')?.status,'canceled');assert.equal(rows.find(v=>v.client==='Fictional Client B')?.rbt,null);assert.equal(rows.find(v=>v.client==='Fictional Client B')?.status,'coverage');assert.equal(rows.find(v=>v.client==='Fictional Client C')?.rbt,null);db.close();
+});

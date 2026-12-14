@@ -74,10 +74,15 @@ export function createScheduleStore(db:DatabaseSync) {
      const even=((parity%2)+2)%2===0;
      if(row.recurrence==='alternate_a'&&!even || row.recurrence==='alternate_b'&&even) continue;
      const date=addDays(week,row.weekday);
-     const rbt=row.rbt&&(timeOff.onLeave(row.rbt,date)||blackouts.blocked({employee:row.rbt,date,start:row.start,end:row.end}))?null:row.rbt;
-     const bcba=timeOff.onLeave(row.bcba,date)||blackouts.blocked({employee:row.bcba,date,start:row.start,end:row.end})?'':row.bcba;
      const absent=!!db.prepare('SELECT 1 FROM client_absences WHERE client=? AND start_date<=? AND end_date>=?').get(row.client,date,date);
-     insert.run(date,row.start,row.end,rbt,bcba,row.client,row.location,absent?'canceled':rbt&&bcba?'scheduled':'coverage',row.id);
+     let rbt=row.rbt;
+     if(rbt&&!absent){
+      const employee=demoEmployees().find(e=>e.name===rbt),period={employee:rbt,date,start:row.start,end:row.end},day=db.prepare("SELECT start,end FROM schedule_sessions WHERE rbt=? AND date=? AND status!='canceled'").all(rbt,date) as {start:string;end:string}[],weekVisits=db.prepare("SELECT start,end FROM schedule_sessions WHERE rbt=? AND date>=? AND date<? AND status!='canceled'").all(rbt,week,addDays(week,7)) as {start:string;end:string}[],staff=db.prepare("SELECT date,start,end,kind FROM staff_activities WHERE employee=? AND date>=? AND date<?").all(rbt,week,addDays(week,7)) as {date:string;start:string;end:string;kind:string}[],paid=staff.filter(a=>a.kind!=='break');
+      if(!employee||!isAvailable(employee,date,row.start,row.end)||eligibilityReasons(rbt,row.client).length>0||timeOff.onLeave(rbt,date)||blackouts.blocked(period)||day.some(v=>v.start<row.end&&v.end>row.start)||staff.some(a=>a.date===date&&a.start<row.end&&a.end>row.start)||weekVisits.reduce((n,v)=>n+duration(v.start,v.end),duration(row.start,row.end))+paid.reduce((n,v)=>n+duration(v.start,v.end),0)>employee.maxHours||!breaksSatisfied([...day,...paid.filter(a=>a.date===date),row]))rbt=null;
+     }
+     const bcba=timeOff.onLeave(row.bcba,date)||blackouts.blocked({employee:row.bcba,date,start:row.start,end:row.end})?'':row.bcba;
+     const clientConflict=!!db.prepare("SELECT 1 FROM schedule_sessions WHERE client=? AND date=? AND status!='canceled' AND start<? AND end>?").get(row.client,date,row.end,row.start);
+     insert.run(date,row.start,row.end,rbt,bcba,row.client,row.location,absent||clientConflict?'canceled':rbt&&bcba?'scheduled':'coverage',row.id);
     }
     db.prepare('INSERT INTO schedule_weeks(week) VALUES(?)').run(week);
    }

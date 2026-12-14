@@ -19,3 +19,7 @@ test('Saturday shortage has no morning candidates and can be rescheduled later',
 test('fictional employee-granted exception permits only its specified period',()=>{
  const target=new DatabaseSync(':memory:'),fresh=new DatabaseSync(':memory:'),store=createScheduleStore(target),coverage=service(target,store);resetDemo(target,fresh,'2026-12-07','exception');const visit=store.list('2026-12-07').find(s=>s.client==='Exception: Rowan F.')!;assert.equal(coverage.recommendations(visit.id).candidates.find(c=>c.employee==='Arden Vale')!.eligible,true);target.exec('DELETE FROM blackout_exemptions');assert.equal(coverage.recommendations(visit.id).candidates.find(c=>c.employee==='Arden Vale')!.eligible,false);target.close();fresh.close();
 });
+
+test('overtime scenario has eligible overtime and non-overtime alternatives in both Saturday parities',()=>{
+ for(const date of ['2026-12-07','2026-12-14']){const target=new DatabaseSync(':memory:'),fresh=new DatabaseSync(':memory:'),store=createScheduleStore(target),svc=service(target,store);resetDemo(target,fresh,date);const visit=store.list(date).find(v=>v.client==='Overtime: River F.')!,candidates=svc.recommendations(visit.id).candidates;assert.ok(candidates.some(c=>c.eligible&&c.projectedHours>40));assert.ok(candidates.some(c=>c.eligible&&c.projectedHours<=40));target.close();fresh.close()}
+});

@@ -1,8 +1,11 @@
 import type {DatabaseSync} from 'node:sqlite';
-import {addDays,createScheduleStore,mondayOf} from './schedule.ts';
+import {addDays,createScheduleStore,duration,mondayOf} from './schedule.ts';
 import {createCoverageService} from './coverage-service.ts';
 import {seedRestrictionExamples} from './restriction-demo.ts';
-import {demoEmployees} from './demo-profiles.ts';
+import {demoEmployees,eligibilityReasons} from './demo-profiles.ts';
+import {isAvailable} from './availability-policy.ts';
+import {breaksSatisfied} from './break-policy.ts';
+import {demoOvertimePolicy} from './overtime-policy.ts';
 import {seedAvailabilityDistribution} from './availability-demo.ts';
 
 // Only explicitly owned demo tables are reset. Legacy tables are not touched.
@@ -28,6 +31,18 @@ export function resetDemo(target:DatabaseSync,fresh:DatabaseSync,date:string,sce
   const day=addDays(week,7*i),candidates=[{employee:'Quinn Ellis',kind:'admin',start:'08:00',end:'12:00',label:'Scheduling coordination'},{employee:'Thora Easton',kind:'admin',start:'18:00',end:'19:00',label:'Administrative documentation'},{employee:'Thora Easton',kind:'break',start:'14:00',end:'14:30',label:'Lunch break'},{employee:'Dr. Sam Patel',kind:'supervision',start:'18:00',end:'19:00',label:'Supervision planning'}];
   for(const entry of candidates){const period={employee:entry.employee,date:day,start:entry.start,end:entry.end};if(!store.blackouts.occupied(period)&&!store.blackouts.blocked(period)&&!store.timeOff.onLeave(entry.employee,day))fresh.prepare('INSERT INTO staff_activities(date,start,end,employee,kind,label) VALUES(?,?,?,?,?,?)').run(day,entry.start,entry.end,entry.employee,entry.kind,entry.label)}
  }
+ // A conflict-free fictional administrative block puts one eligible employee near overtime.
+ const firstWeek=store.list(week),targetVisit=firstWeek.find(v=>v.client==='Overtime: River F.')!;let overtimeFixture=false;
+ for(const employee of demoEmployees().filter(e=>e.maxHours>demoOvertimePolicy.thresholdHours)){
+  const visits=firstWeek.filter(v=>v.rbt===employee.name&&v.status!=='canceled'),staff=fresh.prepare('SELECT date,start,end,kind FROM staff_activities WHERE employee=? AND date>=? AND date<?').all(employee.name,week,addDays(week,7)) as {date:string;start:string;end:string;kind:string}[],paid=staff.filter(a=>a.kind!=='break'),worked=[...visits,...paid].reduce((n,v)=>n+duration(v.start,v.end),0),needed=demoOvertimePolicy.thresholdHours-worked,targetPeriod={employee:employee.name,date:targetVisit.date,start:targetVisit.start,end:targetVisit.end};
+  if(needed<=0||needed>5||eligibilityReasons(employee.name,targetVisit.client).length||!isAvailable(employee,targetVisit.date,targetVisit.start,targetVisit.end)||store.timeOff.onLeave(employee.name,targetVisit.date)||store.blackouts.blocked(targetPeriod)||store.blackouts.occupied(targetPeriod)||!breaksSatisfied([...visits,...paid].filter(v=>v.date===targetVisit.date).concat([targetVisit])))continue;
+  for(let day=0;day<6&&!overtimeFixture;day++){const date=addDays(week,day);for(let start=7*60;start+needed*60<=21*60;start+=30){const format=(n:number)=>String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0'),period={employee:employee.name,date,start:format(start),end:format(start+needed*60)};
+    if(date===targetVisit.date&&period.start<targetVisit.end&&period.end>targetVisit.start)continue;if(!isAvailable(employee,date,period.start,period.end)||store.timeOff.onLeave(employee.name,date)||store.blackouts.blocked(period)||store.blackouts.occupied(period))continue;
+    const dayPaid=[...visits,...paid].filter(v=>v.date===date);if(!breaksSatisfied([...dayPaid,period,...(date===targetVisit.date?[targetVisit]:[])]))continue;
+    fresh.prepare('INSERT INTO staff_activities(date,start,end,employee,kind,label) VALUES(?,?,?,?,?,?)').run(date,period.start,period.end,employee.name,'admin','Fictional overtime-risk planning');overtimeFixture=true;break;
+  }}if(overtimeFixture)break;
+ }
+ if(!overtimeFixture)throw Error('Unable to build the fictional overtime-risk example.');
  // A BCBA may supervise a direct visit at the same time; the event links to that specific compatible session.
  for(let i=0;i<5;i++){
   const visits=store.list(addDays(week,7*i)).filter(v=>v.rbt&&v.status==='scheduled');

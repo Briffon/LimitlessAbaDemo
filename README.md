@@ -27,7 +27,7 @@ Then visit http://127.0.0.1:15173 on Windows. Press Ctrl+C in each terminal to s
 ## Using the dashboard
 
 - Sign in as admin or an employee using the demo accounts below. Move between weeks with the arrows, use **Today**, or pick a date. Admins start on the current week and employees start on today. Use the Day/Week switch to choose a view; the weekly grid lists clients and BCBAs on the left, with days across the top. Swipe across the weekly grid on smaller screens. Tap the week between the arrows to open the calendar and choose a date; use the Filters button to open the filter panel. Multiple sessions per client and day are supported.
-- A fresh demo initializes five fictional weeks, including alternating Saturdays, intake opportunities and a pending PTO example. Later weeks are generated from recurring templates when visited. The template is not shown in navigation. Changes in a week affect only that dated occurrence.
+- A fresh demo initializes five fictional weeks, including alternating Saturdays, intake opportunities and a pending PTO example. Later weeks are generated from recurring templates when visited. The template is not shown in navigation. Ordinary edits affect only the dated occurrence; Coverage Center can also assign an ongoing therapist to a recurring series.
 - Use the filters to narrow the display; they never change saved sessions. Choose an RBT to see their hours for the entire selected week, independent of other filters. Canceled sessions do not count toward hours.
 - Use **Add session**, the plus in a client/day cell, or select a session to edit it. Save times, assignments, status and other details, or remove the occurrence. Conflicting non-canceled sessions for the same RBT are rejected. Unassigned and coverage-needed sessions are highlighted.
 - The fictional seed is scaled to about 52 clients and 38 RBTs. Most fictional weekday client visits contain two or three RBT shifts, with some afternoon-only visits. Extra demo sessions are added once without replacing existing edits. The local demo database is `demo.sqlite` in the project root and is ignored by Git. Existing legacy sample data is preserved in its original table; the date-aware schedule uses separate tables. No real data should be imported.
@@ -39,11 +39,12 @@ export PATH="$PWD/node_modules/node/bin:$PATH"
 npm test
 npx playwright install chromium --only-shell  # once, for browser tests
 npm run test:ui
+PAGES_BASE=/LimitlessAbaDemo/ npm run test:pages
 npm run build
 npm audit
 ```
 
-Browser tests use an isolated in-memory database. See [PROGRESS.md](PROGRESS.md) for the milestone checklist.
+Browser tests use an isolated in-memory database. See [SCHEDULING_MILESTONE.md](SCHEDULING_MILESTONE.md) for the milestone checklist.
 
 ## Demo sign-in
 
@@ -51,14 +52,14 @@ Use the sign-in screen’s account selector to choose any fictional RBT or BCBA.
 
 ## Safety and scope
 
-This demo uses deliberately public demo credentials and is not suitable for real information; keep it on localhost. Do not expose it publicly or connect a real tenant. Microsoft Teams, AI, Excel, and production authentication are outside this milestone. The scheduling logic is separated from the HTTP server for future integration. No Excel import is enabled.
+This demo uses deliberately public demo credentials and is not suitable for real information. The backend services are intended for localhost; the separate browser-only Pages demo is public. Do not connect a real tenant. Microsoft Teams, AI, Excel, and production authentication are outside this milestone. The scheduling logic is separated from the HTTP server for future integration. No Excel import is enabled.
 
 
 ### Recurring availability restrictions
 
 Choose **Unavailability** in the header to open its page. Employees request recurring unavailable times by choosing weekdays, hours, an effective date, and an optional end date. Administrators review the requests; approval is blocked if already-generated RBT or BCBA sessions overlap, so those assignments must first be resolved. This feature represents an ongoing work restriction, not a time-off request.
 
-Approved restrictions block overlapping assignments in the API. Newly generated recurring sessions that conflict are marked as needing coverage and leave the restricted RBT or BCBA unassigned. Managers can request an exception for a specific session; the employee can approve it or grant a date-specific exception directly. Exceptions never approve future dates automatically. The editor suggests alternatives using recorded sessions and approved restrictions only, not qualifications, location, preferences or complete real-world availability.
+Approved restrictions block overlapping assignments in the API. Newly generated recurring sessions that conflict are marked as needing coverage and leave the restricted RBT or BCBA unassigned. Managers can request an exception for a specific session; the employee can approve it or grant a date-specific exception directly. Exceptions never approve future dates automatically. The editor uses the shared fictional coverage eligibility and ranking rules; they are not a substitute for complete real-world availability or clinical review.
 
 The Unavailability page lists recurring restrictions and their status. An admin filtering by RBT sees that person's approved unavailability days and hours alongside the weekly hours total for the selected week. Earlier one-time demo records are retained under “Earlier dated restrictions” and still affect scheduling.
 
@@ -73,28 +74,24 @@ The seed checks existing generated schedules, does not approve submitted request
 
 Choose **Time off** for specific dates, separate from recurring **Unavailability**. Employees can submit an inclusive date range, choose PTO or UTO, and add an optional fictional note. Admins see pending requests in the app, approve or deny them, and can review history. This local demo stores requests in SQLite; it does not send email or Teams notifications.
 
-An administrator must resolve existing scheduled RBT or BCBA sessions before approving a conflicting request. Approved time off blocks new assignments on those dates and causes conflicting future template assignments to be left unassigned and marked for coverage. Pending and denied requests do not change the schedule. The availability suggestions only check the recorded demo schedule, approved recurring restrictions and approved time off.
+An administrator must resolve existing scheduled RBT or BCBA sessions before approving a conflicting request. Approved time off blocks new assignments on those dates and causes conflicting future template assignments to be left unassigned and marked for coverage. Pending and denied requests do not change the schedule. Availability suggestions also use fictional employee qualifications, availability, client restrictions, hours and break policies.
 
 
 ### Public static demo
 
-The public demo is at https://briffon.github.io/limitless-ai-demo-pages/. The GitHub Pages build runs a fictional SQLite database entirely inside each browser. Sign-in and roles are simulated, and edits, requests and approvals are stored only on that device; they are not shared with other users or the private server. Never use real employee, client or health information. The site is public and has no production access control.
+The public demo is at https://briffon.github.io/LimitlessAbaDemo/. The GitHub Pages build runs a fictional SQLite database entirely inside each browser. Sign-in and roles are simulated, and edits, requests and approvals are stored only on that device; they are not shared with other users or the private server. Never use real employee, client or health information. The site is public and has no production access control.
 
 Run npm run test:pages to build and test the static variant. npm run build:pages emits static files in apps/web/dist. Set PAGES_BASE to the repository path (for example, /LimitlessAbaDemo/) when deploying under another repository name. This mode does not connect to the local API or its database.
 
 
-The existing source repository remains private. GitHub Free cannot serve Pages directly from it, so the public repository Briffon/limitless-ai-demo-pages contains only the compiled static site. To publish a later update, run:
-
-    bash scripts/publish-pages.sh
-
-This builds the static demo, clones the public repository into a temporary directory, and pushes the generated files. It does not upload the private server database.
+The repository deploys to GitHub Pages with `.github/workflows/pages.yml` when `main` is pushed. The workflow builds only the browser-only demo and does not upload the local SQLite database. The earlier `scripts/publish-pages.sh` targets a different legacy repository and is not used by this deployment.
 
 ## Coverage Center (milestone in progress)
 
-Managers can preview and approve replacements, cancellations, date/time changes, partial-session splits, multi-day callouts, supervisor reassignment, swaps and up to five matching weekly occurrences. Supervisors must be listed fictional BCBAs. History supports undo when the affected appointments have not subsequently changed. Approval rechecks a revision of the proposed change, affected weeks and relevant policies; if they changed after preview, a fresh preview is required. Scenarios start from a reset fictional baseline; reset removes demo schedule edits, requests and coverage history after confirmation. Existing unrelated database tables are preserved. Pages data stays in the browser.
+Managers can preview and approve replacements, cancellations, date/time changes, partial-session splits, multi-day callouts, supervisor reassignment, swaps up to five matching dated weekly occurrences, and ongoing therapist assignments for a recurring pattern. Supervisors must be listed fictional BCBAs. History supports undo when the affected appointments have not subsequently changed. Approval rechecks a revision of the proposed change, affected weeks and relevant policies; if they changed after preview, a fresh preview is required. Scenarios start from a reset fictional baseline; reset removes demo schedule edits, requests and coverage history after confirmation. Existing unrelated database tables are preserved. Pages data stays in the browser.
 
-Recommendations use fictional qualifications, leave, restrictions, conflicts and maximum weekly hours plus transparent preference points. They are not clinical advice. The coverage model and scenario validation remain incomplete; see [SCHEDULING_MILESTONE.md](SCHEDULING_MILESTONE.md). Step-by-step walkthroughs are in [SCENARIO_GUIDE.md](SCENARIO_GUIDE.md). Changes to matching occurrences do not update the master template beyond the selected weeks.
+Recommendations use fictional qualifications, leave, restrictions, conflicts and maximum weekly hours plus transparent preference points. They are not clinical advice. The coverage model and scenario validation remain incomplete; see [SCHEDULING_MILESTONE.md](SCHEDULING_MILESTONE.md). Step-by-step walkthroughs are in [SCENARIO_GUIDE.md](SCENARIO_GUIDE.md). Dated occurrence moves do not update the master template. An ongoing assignment applies from its effective date to future generated occurrences, subject to eligibility checks; undo is blocked if affected records or the generated occurrence set have since changed.
 
 The demo also includes fictional administrative, lunch and supervision-planning blocks. They appear under **Staff activities in this view** on the schedule and in Coverage Center metrics. A manager can preview removal of an administrative block and undo it when restoring it remains conflict-free. The demo includes both supervision planning and time-bound supervision linked to a fictional client visit. The BCBA field on a direct visit identifies its supervising clinician; it does not by itself represent a separately booked supervision appointment. Use **Find supervision coverage** in Coverage Center to reassign a linked supervision event and its visit together, or remove the linked event before an incompatible visit change.
 
-In Coverage Center, **Ranking preferences** controls the relative weighting of familiarity, continuity, weekly-hour deficits, preferences, schedule adjacency and overtime. These are fictional demo settings; they do not override eligibility rules. Reset restores the default weights.
+In Coverage Center, **Ranking preferences** controls the relative weighting of familiarity, continuity, weekly-hour deficits, preferences, schedule adjacency, overtime, series consistency and disruption. These are fictional demo settings; they do not override eligibility rules. Reset restores the default weights.

@@ -104,3 +104,23 @@ test('length changes prevent client overlaps and can be approved and undone',()=
 test('overtime risk includes employees approaching the configured threshold',()=>{
  const db=new DatabaseSync(':memory:'),store=createScheduleStore(db),svc=createCoverageService(db,store),employee=svc.metrics('2026-12-07').employees.find(e=>e.name==='Arden Vale')!;assert.ok(employee.scheduled>=36&&employee.scheduled<40, 'fixture is within the four-hour risk window');assert.equal(employee.overtime,0);assert.equal(employee.overtimeRisk,true);const range=svc.metricsRange('2026-12-07',4).employees.find(e=>e.name===employee.name)!;assert.equal(range.overtimeRisk,true);db.close();
 });
+
+
+test('recurring assignment previews, applies and undoes generated occurrences atomically',()=>{
+ const db=new DatabaseSync(':memory:'),store=createScheduleStore(db);db.exec('DELETE FROM master_sessions');db.prepare("INSERT INTO master_sessions(weekday,start,end,rbt,bcba,client,location,recurrence) VALUES(0,'19:00','20:00',NULL,'Dr. Elena Rivera','Fictional series','North Clinic','weekly')").run();
+ const first=store.list('2026-12-07')[0];store.list('2026-12-14');const svc=createCoverageService(db,store),preview=svc.assignSeries(first,'Maya Chen',false);assert.equal(preview.changes.length,2);assert.equal(store.list(first.date)[0].rbt,null);
+ const applied=svc.assignSeries(first,'Maya Chen',true,preview.token);assert.equal(store.list('2026-12-07')[0].rbt,'Maya Chen');assert.equal(store.list('2026-12-14')[0].rbt,'Maya Chen');assert.ok('id' in applied);svc.undo(applied.id);assert.equal(store.list(first.date)[0].rbt,null);assert.equal(store.list('2026-12-14')[0].rbt,null);assert.equal(store.list('2026-12-21')[0].rbt,null);db.close();
+});
+
+test('future recurring assignments respect leave, detect stale previews and protect later generated data',()=>{
+ const db=new DatabaseSync(':memory:'),store=createScheduleStore(db);db.exec('DELETE FROM master_sessions');db.prepare("INSERT INTO master_sessions(weekday,start,end,rbt,bcba,client,location,recurrence) VALUES(0,'19:00','20:00',NULL,'Dr. Elena Rivera','Fictional series','North Clinic','weekly')").run();
+ const first=store.list('2026-12-07')[0],svc=createCoverageService(db,store),preview=svc.assignSeries(first,'Maya Chen',false);const request=store.timeOff.request({startDate:'2026-12-21',endDate:'2026-12-21'},'Maya Chen');store.timeOff.review(request,'approved');assert.throws(()=>svc.assignSeries(first,'Maya Chen',true,preview.token),/changed/);
+ const next=svc.assignSeries(first,'Maya Chen',false),applied=svc.assignSeries(first,'Maya Chen',true,next.token);assert.equal(store.list('2026-12-14')[0].rbt,'Maya Chen');assert.equal(store.list('2026-12-21')[0].status,'coverage');assert.ok('id' in applied);assert.throws(()=>svc.undo(applied.id),/generated occurrences changed/);db.close();
+});
+
+
+test('recurring preview rejects an occupied later occurrence without changing any week',()=>{
+ const db=new DatabaseSync(':memory:'),store=createScheduleStore(db);db.exec('DELETE FROM master_sessions');db.prepare("INSERT INTO master_sessions(weekday,start,end,rbt,bcba,client,location,recurrence) VALUES(0,'19:00','20:00',NULL,'Dr. Elena Rivera','Fictional series','North Clinic','weekly')").run();
+ const first=store.list('2026-12-07')[0];store.save({date:'2026-12-14',start:'19:00',end:'20:00',rbt:'Maya Chen',bcba:'Dr. Elena Rivera',client:'Different fictional client',location:'North Clinic',status:'scheduled'});const svc=createCoverageService(db,store);
+ assert.throws(()=>svc.assignSeries(first,'Maya Chen',false),/Overlapping appointment/);assert.equal(store.list(first.date)[0].rbt,null);assert.equal((db.prepare('SELECT COUNT(*) AS n FROM recurring_assignments').get() as {n:number}).n,0);assert.equal(svc.history().length,0);db.close();
+});

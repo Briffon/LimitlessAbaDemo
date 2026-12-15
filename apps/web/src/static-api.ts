@@ -62,6 +62,8 @@ export async function staticApi(url:string,options?:RequestInit):Promise<any>{
   if(path==='/api/coverage/create/apply'&&method==='POST'){admin();const {previewToken:_token,...input}=body;return coverage.createAppointment(input,true,previewToken(body))}
   if(path==='/api/coverage/split/preview'&&method==='POST'){admin();return coverage.split(body,false)}
   if(path==='/api/coverage/split/apply'&&method==='POST'){admin();const {previewToken:_token,...input}=body;return coverage.split(input,true,previewToken(body))}
+  if(path==='/api/coverage/series/preview'&&method==='POST'){admin();return coverage.assignSeries(body.before,body.employee,false)}
+  if(path==='/api/coverage/series/apply'&&method==='POST'){admin();return coverage.assignSeries(body.before,body.employee,true,previewToken(body))}
   if(path==='/api/coverage/preview'&&method==='POST'){admin();return coverage.preview(body.changes)}
   if(path==='/api/coverage/apply'&&method==='POST'){admin();return coverage.apply(body.changes,previewToken(body))}
   if(path==='/api/activities'){const items=coverage.activities(query.get('week')||localDate());return user.role==='admin'?items:items.filter(a=>a.employee===user.name)}

@@ -135,3 +135,14 @@ test('recurring generation leaves invalid assignments open and cancels incompati
  insert.run(0,'08:00','12:00','Maya Chen','Dr. Elena Rivera','Fictional Client A','North Clinic','weekly');insert.run(0,'12:00','15:00','Maya Chen','Dr. Elena Rivera','Fictional Client B','North Clinic','weekly');insert.run(0,'10:00','11:00','Jordan Ellis','Dr. Elena Rivera','Fictional Client A','North Clinic','weekly');insert.run(1,'02:00','03:00','Maya Chen','Dr. Elena Rivera','Fictional Client C','North Clinic','weekly');
  const rows=store.list('2026-12-07');assert.equal(rows.find(v=>v.client==='Fictional Client A'&&v.start==='08:00')?.status,'scheduled');assert.equal(rows.find(v=>v.client==='Fictional Client A'&&v.start==='10:00')?.status,'canceled');assert.equal(rows.find(v=>v.client==='Fictional Client B')?.rbt,null);assert.equal(rows.find(v=>v.client==='Fictional Client B')?.status,'coverage');assert.equal(rows.find(v=>v.client==='Fictional Client C')?.rbt,null);db.close();
 });
+
+
+test('effective recurring assignments apply only from their date and respect later leave',()=>{
+ const db=new DatabaseSync(':memory:'),store=createScheduleStore(db);db.exec('DELETE FROM master_sessions');
+ const result=db.prepare("INSERT INTO master_sessions(weekday,start,end,rbt,bcba,client,location,recurrence) VALUES(0,'19:00','20:00',NULL,'Dr. Elena Rivera','Fictional recurring intake','North Clinic','weekly')").run();
+ const templateId=Number(result.lastInsertRowid);db.prepare('INSERT INTO recurring_assignments(template_id,effective_date,employee) VALUES(?,?,?)').run(templateId,'2026-12-14','Maya Chen');
+ assert.equal(store.list('2026-12-07')[0].rbt,null);assert.equal(store.list('2026-12-14')[0].rbt,'Maya Chen');
+ const request=store.timeOff.request({startDate:'2026-12-21',endDate:'2026-12-21'},'Maya Chen');store.timeOff.review(request,'approved');
+ const unavailable=store.list('2026-12-21')[0];assert.equal(unavailable.rbt,null);assert.equal(unavailable.status,'coverage');
+ assert.equal(store.list('2026-12-28')[0].rbt,'Maya Chen');db.close();
+});

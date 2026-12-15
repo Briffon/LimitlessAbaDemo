@@ -124,3 +124,15 @@ test('recurring preview rejects an occupied later occurrence without changing an
  const first=store.list('2026-12-07')[0];store.save({date:'2026-12-14',start:'19:00',end:'20:00',rbt:'Maya Chen',bcba:'Dr. Elena Rivera',client:'Different fictional client',location:'North Clinic',status:'scheduled'});const svc=createCoverageService(db,store);
  assert.throws(()=>svc.assignSeries(first,'Maya Chen',false),/Overlapping appointment/);assert.equal(store.list(first.date)[0].rbt,null);assert.equal((db.prepare('SELECT COUNT(*) AS n FROM recurring_assignments').get() as {n:number}).n,0);assert.equal(svc.history().length,0);db.close();
 });
+
+
+test('management metrics expose fictional staff availability and client eligibility profiles',()=>{
+ const db=new DatabaseSync(':memory:'),store=createScheduleStore(db);db.prepare("INSERT INTO master_sessions(weekday,start,end,rbt,bcba,client,location,recurrence) VALUES(1,'17:30','18:30',NULL,'Dr. Elena Rivera','Intake: River F.','North Clinic','weekly')").run();const svc=createCoverageService(db,store),metrics=svc.metrics('2026-12-07'),employee=metrics.employees.find(e=>e.name==='Maya Chen')!,client=metrics.clients.find(c=>c.name==='Intake: River F.')!;
+ assert.ok(employee.qualifications.includes('RBT'));assert.ok(employee.availableDays.includes(1));assert.ok(employee.availabilityStart<employee.availabilityEnd);assert.ok(client.requiredQualifications.includes('behavior-support'));assert.ok(client.excludedEmployees.includes('Maya Chen'));db.close();
+});
+
+
+test('pending time-off metrics filter by date range and count spanning requests once',()=>{
+ const db=new DatabaseSync(':memory:'),store=createScheduleStore(db),svc=createCoverageService(db,store);store.timeOff.request({startDate:'2026-12-13',endDate:'2026-12-15'},'Maya Chen');store.timeOff.request({startDate:'2027-01-18',endDate:'2027-01-18'},'Jordan Ellis');
+ assert.equal(svc.metrics('2026-12-07').pendingTimeOff,1);assert.equal(svc.metricsRange('2026-12-07',2).pendingTimeOff,1);assert.equal(svc.metrics('2026-12-21').pendingTimeOff,0);db.close();
+});

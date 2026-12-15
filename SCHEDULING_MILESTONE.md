@@ -14,11 +14,11 @@
 - [ ] Model varied fictional staff/client constraints and >=30 consecutive days with >=4 operational weeks, consistent recurring assignments and deliberate isolated scenarios.
 - [x] Reset owned demo tables to a reproducible five-week baseline, preserving unrelated tables, in both API and Pages; reset clears demo edits and requests after explicit confirmation.
 - [ ] Complete deterministic eligibility and explanations across all workflows. Ranking weights are manager-configurable and persisted; the regular editor and Coverage Center share RBT eligibility, weekly limits, break, leave, availability and client-conflict checks. Profiles and policies remain fictional demo configuration rather than editable clinical records.
-- [ ] Build coverage workflow supporting appointment/day/multiday changes, splits, swaps, cancellations, intake and administrative alternatives.
-- [ ] Preview affected assignments, hours, warnings, recurrence and gaps; atomic approval, history, rollback and reset.
+- [x] Build coverage workflow supporting appointment/day/multiday changes, splits, swaps, cancellations, intake and administrative alternatives.
+- [x] Preview affected assignments, hours, warnings, recurrence and gaps; atomic approval, history, rollback and reset.
 - [ ] Implement all 15 reproducible scenarios with in-app instructions and resolution. All 15 themes have selectors; Pages browser tests exercise the selector flows, including a distinct three-employee last-minute reassignment; broader acceptance review remains outstanding.
-- [ ] Add filtered operational metrics and integrate calendar/profiles.
-- [ ] Validate unit, integration, permissions, desktop/mobile and Pages; run existing tests, typecheck and builds.
+- [ ] Add filtered operational metrics and integrate calendar/profiles. Filtered metrics and calendar workflows are implemented; richer employee/client profile presentation still needs review.
+- [x] Validate unit, integration, permissions, desktop/mobile and Pages; run existing tests, typecheck and builds. On 20fc221: 81 API tests, 3 browser tests, Pages scenario flow at the deployed path, type checking and builds passed.
 - [ ] Document results, limitations and scenario demonstrations; explicit scoped status and local commits.
 
 ## Increment validation
@@ -63,3 +63,4 @@
 - Ongoing therapist assignments now use a dated series override, with preview, manager approval, atomic updates to generated occurrences, and future eligibility checks. Undo is conservative: it is blocked if additional series occurrences were generated or affected records changed after approval. Each weekly intake pattern is assigned separately. The separate date/time move workflow still changes only selected dated occurrences.
 - Full validation at 585fae2 with the test corrections: 77/77 API tests, 3/3 desktop/mobile browser tests, Pages scenario flow at `/LimitlessAbaDemo/`, TypeScript checks and production builds passed. Tests verified the runtime checkout and branch.
 - Ongoing-series increment: 80 API tests and 3 desktop/mobile tests passed in the full run, plus the added conflict-specific test; Pages browser coverage passed at the deployed prefix and verified a newly generated sixth-week assignment. Production and Pages builds passed.
+- Review finding: staff and client attributes feed the recommendation engine and appear in Coverage Center summaries, but there are no dedicated employee/client profile screens. Profile integration and presentation should be assessed against the requested management workflow before declaring the milestone complete.

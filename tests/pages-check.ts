@@ -6,7 +6,8 @@ import {chromium} from '@playwright/test';
 
 test('static Pages demo works without an API server and persists fictional edits locally',async()=>{
  verifyRuntimeIdentity();
- const app=express();app.use('/limitless-ai-demo-pages',express.static('apps/web/dist'));
+ const basePath=(process.env.PAGES_BASE||'/limitless-ai-demo-pages/').replace(/\/$/,'');
+ const app=express();app.use(basePath,express.static('apps/web/dist'));
  const server=app.listen(0,'127.0.0.1');await new Promise<void>(r=>server.once('listening',r));
  const addr=server.address();if(!addr||typeof addr==='string')throw Error('missing port');
  const browser=await chromium.launch({headless:true}),page=await browser.newPage({viewport:{width:390,height:844}}),errors:string[]=[];
@@ -14,7 +15,7 @@ test('static Pages demo works without an API server and persists fictional edits
  page.on('request',r=>{if(new URL(r.url()).pathname.startsWith('/api/'))errors.push('Unexpected API network request')});
  const signIn=async(name:string)=>{await page.getByLabel('Username').fill(name);await page.getByLabel('Password',{exact:true}).fill('demo123');await page.getByRole('button',{name:'Sign in'}).click();await page.getByRole('button',{name:'Time off'}).waitFor()};
  try{
-  await page.goto('http://127.0.0.1:'+addr.port+'/limitless-ai-demo-pages/');
+  await page.goto('http://127.0.0.1:'+addr.port+basePath+'/');
   await page.getByLabel('Choose a demo account').waitFor({timeout:30000});
   assert.match(await page.locator('.login-help').innerText(),/browser-only demo/);
   await signIn('maya');await page.getByRole('button',{name:'Time off'}).click();

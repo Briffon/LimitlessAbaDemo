@@ -102,5 +102,5 @@ test('length changes prevent client overlaps and can be approved and undone',()=
 });
 
 test('overtime risk includes employees approaching the configured threshold',()=>{
- const db=new DatabaseSync(':memory:'),store=createScheduleStore(db),svc=createCoverageService(db,store),employee=svc.metrics('2026-12-07').employees.find(e=>e.name==='Arden Vale')!;assert.equal(employee.scheduled,40);assert.equal(employee.overtime,0);assert.equal(employee.overtimeRisk,true);const range=svc.metricsRange('2026-12-07',4).employees.find(e=>e.name===employee.name)!;assert.equal(range.overtimeRisk,true);db.close();
+ const db=new DatabaseSync(':memory:'),store=createScheduleStore(db),svc=createCoverageService(db,store),employee=svc.metrics('2026-12-07').employees.find(e=>e.name==='Arden Vale')!;assert.ok(employee.scheduled>=36&&employee.scheduled<40, 'fixture is within the four-hour risk window');assert.equal(employee.overtime,0);assert.equal(employee.overtimeRisk,true);const range=svc.metricsRange('2026-12-07',4).employees.find(e=>e.name===employee.name)!;assert.equal(range.overtimeRisk,true);db.close();
 });

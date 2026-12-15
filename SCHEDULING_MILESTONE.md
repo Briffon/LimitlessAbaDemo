@@ -10,10 +10,10 @@
 - [x] Audit data, recurrence, conflicts and Pages with reproducible statistics.
 - [x] Add deterministic candidate scoring, client-overlap enforcement and initial single-appointment Coverage Center in both demo modes.
 - [x] Add atomic batch service with preview validation, stale-change detection, history and undo; UI supports creation, removal, replacement, cancellation and date/time changes, partial-session splits, multi-day callout drafts and two-appointment swaps. Previews show per-week hours and overtime risk.
-- [ ] Replace provisional fictional hour/qualification assumptions with comprehensive policy and profile data; enforce consistently in all editing paths. A fictional intake now has specific qualification and exclusion rules shared by recommendations and schedule saves; maximum weekly hours are now enforced in both paths. A configurable fictional six-hour/30-minute break policy is enforced using inferred schedule gaps; fictional break records are now reserved on the calendar, while comprehensive overtime policies remain outstanding.
+- [ ] Replace provisional fictional hour/qualification assumptions with comprehensive policy and profile data; enforce consistently in all editing paths. A fictional intake now has specific qualification and exclusion rules shared by recommendations and schedule saves; maximum weekly hours are now enforced in both paths. A configurable fictional six-hour/30-minute break policy is enforced using inferred schedule gaps; fictional break records are now reserved on the calendar, and a fictional 40-hour overtime threshold and per-employee weekly maxima are enforced. More complex payroll and jurisdiction-specific policies are outside this demo.
 - [ ] Model varied fictional staff/client constraints and >=30 consecutive days with >=4 operational weeks, consistent recurring assignments and deliberate isolated scenarios.
 - [x] Reset owned demo tables to a reproducible five-week baseline, preserving unrelated tables, in both API and Pages; reset clears demo edits and requests after explicit confirmation.
-- [ ] Complete deterministic eligibility and explanations across all workflows. Ranking weights are manager-configurable and persisted; the regular editor and Coverage Center share RBT eligibility, weekly limits, break, leave, availability and client-conflict checks. Broader clinical and policy data remains incomplete.
+- [ ] Complete deterministic eligibility and explanations across all workflows. Ranking weights are manager-configurable and persisted; the regular editor and Coverage Center share RBT eligibility, weekly limits, break, leave, availability and client-conflict checks. Profiles and policies remain fictional demo configuration rather than editable clinical records.
 - [ ] Build coverage workflow supporting appointment/day/multiday changes, splits, swaps, cancellations, intake and administrative alternatives.
 - [ ] Preview affected assignments, hours, warnings, recurrence and gaps; atomic approval, history, rollback and reset.
 - [ ] Implement all 15 reproducible scenarios with in-app instructions and resolution. All 15 themes have selectors; Pages browser tests exercise the selector flows, including a distinct three-employee last-minute reassignment; broader acceptance review remains outstanding.
@@ -23,9 +23,9 @@
 
 ## Increment validation
 - 60 API tests passed; production and Pages builds passed. Browser suite 3/3 and static Pages browser flow passed, including coverage preview, approval and undo. Mobile navigation overflow introduced by the new tab was fixed. A five-week deterministic overlap check and coverage HTTP permission checks pass. Weekly assigned hours, uncovered appointments, canceled hours, overtime counts, employee target deficits, client assigned hours and pending-request metrics are shown; client authorization utilization uses fictional template-derived targets; staff activity totals now include fictional administration, breaks and supervision planning.
-- The five-week baseline is initialized on first launch and resettable; additional weeks are generated on demand. Full scenario acceptance and richer activity workflows remain incomplete.
+- The five-week baseline is initialized on first launch and resettable; additional weeks are generated on demand. Scenario flows have browser coverage; future template assignments and richer activity workflows remain limited as described below.
 
-- Callout drafts cover up to two employees and 31 days. They do not create a leave request; aggregate constraints are rechecked during preview, and a rejected draft currently must be discarded and rebuilt. Pages browser test covers draft, preview and approval.
+- Callout drafts cover up to two employees and 31 days. They do not create a leave request; aggregate constraints are rechecked during preview, and individual draft replacements can be adjusted before approval. Pages browser test covers draft, preview and approval.
 
 - Recurring edits currently target up to five matching dated occurrences and do not alter the master template or future weeks.
 
@@ -55,3 +55,10 @@
 - Client-linked supervision can now be reassigned to an eligible BCBA along with its visit in one atomic, previewed, undoable change. The BCBA recommendation list explains eligibility and score components.
 
 - Recurring generation applies the same availability, qualification, leave, overlap, maximum-hour and break rules as manual edits. A template assignment that cannot satisfy those rules becomes an open coverage occurrence; the higher open-visit count in the reference baseline is intentional. Client-overlap template errors are not inserted as active conflicts.
+
+## Validation and deployment follow-up (2026-12-15)
+- Published snapshot 585fae2 is deployed to GitHub Pages by Actions at https://briffon.github.io/LimitlessAbaDemo/. The demo is public, fictional, browser-local and not suitable for real records.
+- The full API suite revealed two stale assertions after break and status validation changes; they now check a valid unassigned coverage status and the configured overtime risk range.
+- The Pages harness now serves the configured `PAGES_BASE`, allowing the same repository path used by GitHub Pages to be exercised in browser tests.
+- Important remaining capability gap: assigning five dated intake visits does not assign the recurring master or future generated visits. A sustainable recurring-series assignment needs preview, conflict handling, atomic apply and safe undo before the new-client scenario can be considered fully resolved.
+- Full validation at 585fae2 with the test corrections: 77/77 API tests, 3/3 desktop/mobile browser tests, Pages scenario flow at `/LimitlessAbaDemo/`, TypeScript checks and production builds passed. Tests verified the runtime checkout and branch.

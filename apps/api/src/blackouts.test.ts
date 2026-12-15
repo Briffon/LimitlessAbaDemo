@@ -44,10 +44,10 @@ test('blackout approvals, employee exemptions and suggestions enforce scheduling
   const bcbaPeriod={date:'2026-01-13',start:'19:00',end:'20:00'};
   res=await call('/api/blackouts',elena,bcbaPeriod);const bcbaRequest=await res.json() as {id:number};
   assert.equal((await call('/api/blackouts/'+bcbaRequest.id+'/review',admin,{status:'approved'})).status,200);
-  res=await call('/api/sessions',admin,{...visit,...bcbaPeriod,rbt:null});assert.equal(res.status,400);assert.match((await res.json() as {error:string}).error,/BCBA.*restriction/);
+  res=await call('/api/sessions',admin,{...visit,...bcbaPeriod,rbt:null,status:'coverage'});assert.equal(res.status,400);assert.match((await res.json() as {error:string}).error,/BCBA.*restriction/);
   assert.equal((await call('/api/exemptions/volunteer',admin,bcbaPeriod)).status,403);
   assert.equal((await call('/api/exemptions/volunteer',elena,bcbaPeriod)).status,201);
-  assert.equal((await call('/api/sessions',admin,{...visit,...bcbaPeriod,rbt:null})).status,201);
+  assert.equal((await call('/api/sessions',admin,{...visit,...bcbaPeriod,rbt:null,status:'coverage'})).status,201);
   const other=await (await call('/api/blackouts',jordan)).json() as {blackouts:unknown[];exemptions:unknown[]};assert.equal(other.blackouts.length,0);assert.equal(other.exemptions.length,0);
  }finally{await new Promise<void>(r=>server.close(()=>r()));db.close()}
 });

@@ -9,7 +9,7 @@ import {demoOvertimePolicy} from './overtime-policy.ts';
 import {seedAvailabilityDistribution} from './availability-demo.ts';
 
 // Only explicitly owned demo tables are reset. Legacy tables are not touched.
-const tables=['schedule_sessions','staff_activities','client_absences','schedule_weeks','recurring_assignments','master_sessions','demo_seed_migrations','blackouts','availability_restrictions','blackout_exemptions','time_off_requests','coverage_history','coverage_weights','demo_seed_receipts'] as const;
+const tables=['schedule_sessions','staff_activities','client_absences','schedule_weeks','recurring_patterns','recurring_assignments','master_sessions','demo_seed_migrations','blackouts','availability_restrictions','blackout_exemptions','time_off_requests','coverage_history','coverage_weights','demo_seed_receipts'] as const;
 export function resetDemo(target:DatabaseSync,fresh:DatabaseSync,date:string,scenario?:'saturday'|'exception'){
  const store=createScheduleStore(fresh);createCoverageService(fresh,store);
  // The intake is a real weekly template, so later weeks generate open occurrences too.

@@ -38,7 +38,7 @@ export function createCoverageService(db:DatabaseSync,store:Store){
  // Revision binds approval to both the proposed change and the relevant schedule/policy state.
  function revision(kind:string,payload:unknown,dates:string[]){
   const weeks=[...new Set(dates.map(mondayOf))].sort();const data=weeks.map(week=>({week,sessions:db.prepare('SELECT * FROM schedule_sessions WHERE date>=? AND date<? ORDER BY id').all(week,addDays(week,7)),activities:db.prepare('SELECT * FROM staff_activities WHERE date>=? AND date<? ORDER BY id').all(week,addDays(week,7))}));
-  const policies=['time_off_requests','blackouts','availability_restrictions','blackout_exemptions','client_absences','coverage_weights','recurring_assignments'].map(table=>db.prepare(`SELECT * FROM ${table} ORDER BY 1`).all());const names=(db.prepare('SELECT client FROM master_sessions UNION SELECT client FROM schedule_sessions ORDER BY client').all() as {client:string}[]).map(row=>row.client),clientPolicies=[...new Set([...names,'Intake: River F.','Intake: No Coverage'])].map(demoClient);const value=JSON.stringify({kind,payload,data,policies,breakPolicy:demoBreakPolicy,overtimePolicy:demoOvertimePolicy,profiles:demoStaff(),clientPolicies,master:db.prepare('SELECT * FROM master_sessions ORDER BY id').all()});let hash=14695981039346656037n;for(let i=0;i<value.length;i++)hash=BigInt.asUintN(64,(hash^BigInt(value.charCodeAt(i)))*1099511628211n);return hash.toString(16).padStart(16,'0');
+  const policies=['time_off_requests','blackouts','availability_restrictions','blackout_exemptions','client_absences','coverage_weights','recurring_assignments','recurring_patterns'].map(table=>db.prepare(`SELECT * FROM ${table} ORDER BY 1`).all());const names=(db.prepare('SELECT client FROM master_sessions UNION SELECT client FROM schedule_sessions ORDER BY client').all() as {client:string}[]).map(row=>row.client),clientPolicies=[...new Set([...names,'Intake: River F.','Intake: No Coverage'])].map(demoClient);const value=JSON.stringify({kind,payload,data,policies,breakPolicy:demoBreakPolicy,overtimePolicy:demoOvertimePolicy,profiles:demoStaff(),clientPolicies,master:db.prepare('SELECT * FROM master_sessions ORDER BY id').all()});let hash=14695981039346656037n;for(let i=0;i<value.length;i++)hash=BigInt.asUintN(64,(hash^BigInt(value.charCodeAt(i)))*1099511628211n);return hash.toString(16).padStart(16,'0');
  }
  function verifyRevision(expected:string|undefined,actual:string){if(expected!==undefined&&expected!==actual)throw Error('The schedule or policies changed. Refresh the preview.');}
  function summary(changes:Change[]){
@@ -54,10 +54,11 @@ export function createCoverageService(db:DatabaseSync,store:Store){
   return {changes:rows,hours,weeklyHours:[...weekly.values()],linkedSupervision,remainingGaps:rows.filter(x=>x.after.status!=='canceled'&&!x.after.rbt).length,recurrence:'Only the selected dated occurrences change; templates and other weeks are unchanged.'};
  }
  type Series={templateId:number;fromDate:string;employee:string};
- function execute(changes:Change[],commit:boolean,expected?:string,series?:Series){
+ type SeriesMove={templateId:number;effectiveWeek:string;weekday:number;start:string;end:string};
+ function execute(changes:Change[],commit:boolean,expected?:string,series?:Series,move?:SeriesMove,observed?:Session[]){
   summary(changes);for(const c of changes)store.list(c.after.date);
   db.exec('BEGIN IMMEDIATE');try{
-   const result=summary(changes),token=revision(series?'series':'changes',series?{changes,series}:changes,changes.flatMap(c=>[c.before.date,c.after.date]));verifyRevision(expected,token);
+   const result=summary(changes),token=revision(move?'series_move':series?'series':'changes',move?{changes,move,observed}:series?{changes,series}:changes,changes.flatMap(c=>[c.before.date,c.after.date]));verifyRevision(expected,token);
    for(const c of changes)db.prepare("UPDATE schedule_sessions SET status='canceled' WHERE id=?").run(c.id);
    for(const c of changes){
     if(c.after.rbt && c.after.status!=='canceled'){
@@ -68,8 +69,8 @@ export function createCoverageService(db:DatabaseSync,store:Store){
     store.save(c.after,c.id);
    }
    const weeks=[...new Set(changes.flatMap(c=>[mondayOf(c.before.date),mondayOf(c.after.date)]))],remainingGapsTotal=weeks.flatMap(week=>store.list(week)).filter(v=>v.status!=='canceled'&&(!v.rbt||v.status==='coverage')).length;
-   if(!commit){db.exec('ROLLBACK');return {...result,remainingGapsTotal,token,recurrence:series?'The listed generated occurrences change, and this therapist is preferred on future generated occurrences from the effective date. Future conflicts, leave and other constraints leave visits open.':result.recurrence}}
-   let record:unknown=changes;if(series){const inserted=db.prepare('INSERT INTO recurring_assignments(template_id,effective_date,employee) VALUES(?,?,?)').run(series.templateId,series.fromDate,series.employee);const occurrenceIds=(db.prepare('SELECT id FROM schedule_sessions WHERE template_id=? AND date>=? ORDER BY id').all(series.templateId,series.fromDate) as {id:number}[]).map(x=>x.id);record={kind:'series',series,assignmentId:Number(inserted.lastInsertRowid),occurrenceIds,changes};}
+   if(!commit){db.exec('ROLLBACK');return {...result,remainingGapsTotal,token,recurrence:move?'The listed generated occurrences move, and future generated occurrences follow the new weekly pattern. Existing individually changed occurrences are preserved. Future conflicts and absences can leave visits uncovered or canceled.':series?'The listed generated occurrences change, and this therapist is preferred on future generated occurrences from the effective date. Future conflicts, leave and other constraints leave visits open.':result.recurrence}}
+   let record:unknown=changes;if(series){const inserted=db.prepare('INSERT INTO recurring_assignments(template_id,effective_date,employee) VALUES(?,?,?)').run(series.templateId,series.fromDate,series.employee);const occurrenceIds=(db.prepare('SELECT id FROM schedule_sessions WHERE template_id=? AND date>=? ORDER BY id').all(series.templateId,series.fromDate) as {id:number}[]).map(x=>x.id);record={kind:'series',series,assignmentId:Number(inserted.lastInsertRowid),occurrenceIds,changes};}if(move){const inserted=db.prepare('INSERT INTO recurring_patterns(template_id,effective_week,weekday,start,end) VALUES(?,?,?,?,?)').run(move.templateId,move.effectiveWeek,move.weekday,move.start,move.end);const occurrenceIds=(db.prepare('SELECT id FROM schedule_sessions WHERE template_id=? AND date>=? ORDER BY id').all(move.templateId,move.effectiveWeek) as {id:number}[]).map(x=>x.id);record={kind:'series_move',move,patternId:Number(inserted.lastInsertRowid),occurrenceIds,changes};}
    const id=Number(db.prepare('INSERT INTO coverage_history(created_at,changes_json) VALUES(?,?)').run(new Date().toISOString(),JSON.stringify(record)).lastInsertRowid);
    db.exec('COMMIT');return {...result,remainingGapsTotal,token,id};
   }catch(e){db.exec('ROLLBACK');throw e}
@@ -82,6 +83,19 @@ export function createCoverageService(db:DatabaseSync,store:Store){
   const rows=db.prepare("SELECT id,date,start,end,rbt,bcba,client,location,status,template_id AS templateId FROM schedule_sessions WHERE template_id=? AND date>=? AND status!='canceled' ORDER BY date,id").all(before.templateId,before.date) as unknown as Session[];
   const changes=rows.map(row=>({id:row.id,before:row,after:{date:row.date,start:row.start,end:row.end,rbt:employee,bcba:row.bcba,client:row.client,location:row.location,status:'scheduled' as const}}));
   return execute(changes,commit,expected,{templateId:before.templateId,fromDate:before.date,employee});
+ }
+ function moveSeries(before:Session,date:string,start:string,end:string,commit:boolean,expected?:string){
+  if(!before?.templateId)throw Error('Choose a recurring appointment.');
+  const current=db.prepare('SELECT id,date,start,end,rbt,bcba,client,location,status,template_id AS templateId FROM schedule_sessions WHERE id=?').get(before.id) as unknown as Session|undefined;
+  if(!current||JSON.stringify(current)!==JSON.stringify(before))throw Error('The appointment changed. Refresh the preview.');
+  const effectiveWeek=mondayOf(before.date);if(mondayOf(date)!==effectiveWeek)throw Error('Choose a new day in the same week as the selected occurrence.');
+  const weekday=Math.round((new Date(date+'T00:00:00Z').getTime()-new Date(effectiveWeek+'T00:00:00Z').getTime())/86400000);if(weekday<0||weekday>5)throw Error('Choose Monday through Saturday.');
+  if(db.prepare('SELECT 1 FROM recurring_patterns WHERE template_id=? AND effective_week>=?').get(before.templateId,effectiveWeek))throw Error('An existing series move begins on or after this week.');
+  const oldWeekday=Math.round((new Date(before.date+'T00:00:00Z').getTime()-new Date(effectiveWeek+'T00:00:00Z').getTime())/86400000);
+  const rows=db.prepare("SELECT id,date,start,end,rbt,bcba,client,location,status,template_id AS templateId FROM schedule_sessions WHERE template_id=? AND date>=? ORDER BY date,id").all(before.templateId,effectiveWeek) as unknown as Session[];
+  const matching=rows.filter(row=>row.status!=='canceled'&&row.start===before.start&&row.end===before.end&&row.date===addDays(mondayOf(row.date),oldWeekday));
+  const changes=matching.map(row=>({id:row.id,before:row,after:{date:addDays(mondayOf(row.date),weekday),start,end,rbt:row.rbt,bcba:row.bcba,client:row.client,location:row.location,status:row.status}}));
+  const result=execute(changes,commit,expected,undefined,{templateId:before.templateId,effectiveWeek,weekday,start,end},rows);return {...result,preservedExceptions:rows.length-matching.length};
  }
  function preview(changes:Change[]){return execute(changes,false)}
  function apply(changes:Change[],expected?:string){return execute(changes,true,expected) as ReturnType<typeof summary>&{id:number}}
@@ -180,8 +194,14 @@ export function createCoverageService(db:DatabaseSync,store:Store){
  function history(){return db.prepare('SELECT id,created_at AS createdAt,undone FROM coverage_history ORDER BY id DESC LIMIT 50').all()}
  function undo(id:number){
   const record=db.prepare('SELECT changes_json,undone FROM coverage_history WHERE id=?').get(id) as {changes_json:string;undone:number}|undefined;if(!record||record.undone)throw Error('Change not found or already undone.');
-  const parsed=JSON.parse(record.changes_json) as Change[]|{kind:'split';before:Session;first:Session;second:Session}|{kind:'create';after:Session}|{kind:'delete';before:Session}|{kind:'remove_activity';before:Activity}|{kind:'reassign_supervision';beforeActivity:Activity;afterActivity:Activity;beforeVisit:Session;afterVisit:Session}|{kind:'series';series:Series;assignmentId:number;occurrenceIds:number[];changes:Change[]};
+  const parsed=JSON.parse(record.changes_json) as Change[]|{kind:'split';before:Session;first:Session;second:Session}|{kind:'create';after:Session}|{kind:'delete';before:Session}|{kind:'remove_activity';before:Activity}|{kind:'reassign_supervision';beforeActivity:Activity;afterActivity:Activity;beforeVisit:Session;afterVisit:Session}|{kind:'series';series:Series;assignmentId:number;occurrenceIds:number[];changes:Change[]}|{kind:'series_move';move:SeriesMove;patternId:number;occurrenceIds:number[];changes:Change[]};
   if(!Array.isArray(parsed)){
+   if(parsed.kind==='series_move'){
+    const pattern=db.prepare('SELECT template_id AS templateId,effective_week AS effectiveWeek,weekday,start,end FROM recurring_patterns WHERE id=?').get(parsed.patternId);const ids=(db.prepare('SELECT id FROM schedule_sessions WHERE template_id=? AND date>=? ORDER BY id').all(parsed.move.templateId,parsed.move.effectiveWeek) as {id:number}[]).map(x=>x.id);
+    if(JSON.stringify(pattern)!==JSON.stringify(parsed.move)||JSON.stringify(ids)!==JSON.stringify(parsed.occurrenceIds))throw Error('Series pattern or generated occurrences changed; cannot undo safely.');
+    for(const c of parsed.changes){const current=db.prepare('SELECT id,date,start,end,rbt,bcba,client,location,status,template_id AS templateId FROM schedule_sessions WHERE id=?').get(c.id) as unknown as Session|undefined;if(!current||(['date','start','end','rbt','bcba','client','location','status'] as const).some(key=>current[key]!==c.after[key]))throw Error('A series occurrence changed; cannot undo safely.')}
+    db.exec('BEGIN IMMEDIATE');try{db.prepare('DELETE FROM recurring_patterns WHERE id=?').run(parsed.patternId);for(const c of parsed.changes)db.prepare("UPDATE schedule_sessions SET status='canceled' WHERE id=?").run(c.id);for(const c of parsed.changes)store.save(c.before,c.id);db.prepare('UPDATE coverage_history SET undone=1 WHERE id=?').run(id);db.exec('COMMIT');return}catch(e){db.exec('ROLLBACK');throw e}
+   }
    if(parsed.kind==='series'){
     const assignment=db.prepare('SELECT template_id AS templateId,effective_date AS fromDate,employee FROM recurring_assignments WHERE id=?').get(parsed.assignmentId);
     const ids=(db.prepare('SELECT id FROM schedule_sessions WHERE template_id=? AND date>=? ORDER BY id').all(parsed.series.templateId,parsed.series.fromDate) as {id:number}[]).map(x=>x.id);
@@ -222,5 +242,5 @@ export function createCoverageService(db:DatabaseSync,store:Store){
   for(const c of changes){const current=db.prepare('SELECT id,date,start,end,rbt,bcba,client,location,status,template_id AS templateId FROM schedule_sessions WHERE id=?').get(c.id) as unknown as Session|undefined;if(!current||(['date','start','end','rbt','bcba','client','location','status'] as const).some(key=>current[key]!==c.after[key]))throw Error('A changed session has since been edited; cannot undo safely.');store.list(c.before.date)}
   db.exec('BEGIN IMMEDIATE');try{for(const c of changes)db.prepare("UPDATE schedule_sessions SET status='canceled' WHERE id=?").run(c.id);for(const c of changes)store.save(c.before,c.id);db.prepare('UPDATE coverage_history SET undone=1 WHERE id=?').run(id);db.exec('COMMIT')}catch(e){db.exec('ROLLBACK');throw e}
  }
- return {recommendations,preview,apply,assignSeries,history,undo,metrics,metricsRange,split,createAppointment,deleteAppointment,activities,removeActivity,recommendPeriod,weights,setWeights,supervisionCandidates,reassignSupervision};
+ return {recommendations,preview,apply,assignSeries,moveSeries,history,undo,metrics,metricsRange,split,createAppointment,deleteAppointment,activities,removeActivity,recommendPeriod,weights,setWeights,supervisionCandidates,reassignSupervision};
 }

@@ -63,6 +63,8 @@ export function createApp(db:DatabaseSync) {
  app.post('/api/coverage/create/apply',admin,(req,res)=>{try{const {previewToken:_token,...input}=req.body;res.json(coverage.createAppointment(input,true,previewToken(req.body)))}catch(e){res.status(400).json({error:(e as Error).message})}});
  app.post('/api/coverage/split/preview',admin,(req,res)=>{try{res.json(coverage.split(req.body,false))}catch(e){res.status(400).json({error:(e as Error).message})}});
  app.post('/api/coverage/split/apply',admin,(req,res)=>{try{const {previewToken:_token,...input}=req.body;res.json(coverage.split(input,true,previewToken(req.body)))}catch(e){res.status(400).json({error:(e as Error).message})}});
+ app.post('/api/coverage/series-move/preview',admin,(req,res)=>{try{res.json(coverage.moveSeries(req.body?.before,req.body?.date,req.body?.start,req.body?.end,false))}catch(e){res.status(400).json({error:(e as Error).message})}});
+ app.post('/api/coverage/series-move/apply',admin,(req,res)=>{try{res.json(coverage.moveSeries(req.body?.before,req.body?.date,req.body?.start,req.body?.end,true,previewToken(req.body)))}catch(e){res.status(400).json({error:(e as Error).message})}});
  app.post('/api/coverage/series/preview',admin,(req,res)=>{try{res.json(coverage.assignSeries(req.body?.before,req.body?.employee,false))}catch(e){res.status(400).json({error:(e as Error).message})}});
  app.post('/api/coverage/series/apply',admin,(req,res)=>{try{res.json(coverage.assignSeries(req.body?.before,req.body?.employee,true,previewToken(req.body)))}catch(e){res.status(400).json({error:(e as Error).message})}});
  app.post('/api/coverage/preview',admin,(req,res)=>{try{res.json(coverage.preview(req.body?.changes))}catch(e){res.status(400).json({error:(e as Error).message})}});

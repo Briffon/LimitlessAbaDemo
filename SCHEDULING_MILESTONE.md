@@ -27,7 +27,7 @@
 
 - Callout drafts cover up to two employees and 31 days. They do not create a leave request; aggregate constraints are rechecked during preview, and individual draft replacements can be adjusted before approval. Pages browser test covers draft, preview and approval.
 
-- Date/time recurring edits target up to five matching dated occurrences and do not alter the master template. Ongoing therapist assignments have a separate effective-date series workflow.
+- Managers can preview either up to five dated changes or an ongoing series move. The ongoing move updates matching generated visits and the future weekly pattern while preserving individually changed exceptions; therapist assignments use a separate effective-date series workflow.
 
 - Fresh local and Pages databases now initialize the five-week baseline; existing databases are preserved. Browser request-workflow tests use isolated schedules so seeded examples do not interfere.
 
@@ -44,7 +44,7 @@
 
 - Coverage approvals require a matching preview revision covering the proposal, affected weekly schedules, staff activities and scheduling policies. Preview shows gaps within the change and across affected weeks. A stale or altered proposal is rejected and must be previewed again.
 
-- New-intake opportunities come from weekly templates and continue into later generated weeks. The ongoing assignment workflow sets a preferred therapist for a series; the separate dated batch and movement workflows change only selected occurrences.
+- New-intake opportunities come from weekly templates and continue into later generated weeks. The ongoing assignment workflow sets a preferred therapist for a series; the dated batch changes only selected occurrences, while the ongoing move updates the future day/time pattern.
 
 - Fictional RBT availability now has varied daytime windows as well as alternating Saturdays and approved restrictions. Supervisor association changes can be previewed individually or across a date range; the selected supervisor must hold the demo BCBA qualification.
 
@@ -60,8 +60,10 @@
 - Published snapshot 585fae2 is deployed to GitHub Pages by Actions at https://briffon.github.io/LimitlessAbaDemo/. The demo is public, fictional, browser-local and not suitable for real records.
 - The full API suite revealed two stale assertions after break and status validation changes; they now check a valid unassigned coverage status and the configured overtime risk range.
 - The Pages harness now serves the configured `PAGES_BASE`, allowing the same repository path used by GitHub Pages to be exercised in browser tests.
-- Ongoing therapist assignments now use a dated series override, with preview, manager approval, atomic updates to generated occurrences, and future eligibility checks. Undo is conservative: it is blocked if additional series occurrences were generated or affected records changed after approval. Each weekly intake pattern is assigned separately. The separate date/time move workflow still changes only selected dated occurrences.
+- Ongoing therapist assignments now use a dated series override, with preview, manager approval, atomic updates to generated occurrences, and future eligibility checks. Undo is conservative: it is blocked if additional series occurrences were generated or affected records changed after approval. Each weekly intake pattern is assigned separately. A separate ongoing move workflow updates the future day/time pattern and preserves individually changed occurrences; it is limited to a new day in the same operational week.
 - Full validation at 585fae2 with the test corrections: 77/77 API tests, 3/3 desktop/mobile browser tests, Pages scenario flow at `/LimitlessAbaDemo/`, TypeScript checks and production builds passed. Tests verified the runtime checkout and branch.
 - Ongoing-series increment: 80 API tests and 3 desktop/mobile tests passed in the full run, plus the added conflict-specific test; Pages browser coverage passed at the deployed prefix and verified a newly generated sixth-week assignment. Production and Pages builds passed.
 - Fictional staff and client profile details are visible within Coverage Center summaries and feed eligibility/ranking. They are code-defined demo fixtures rather than editable production records; there are no separate profile-management screens.
 - Profile and date-filter increment: focused service tests, the full Pages scenario flow including mobile widths, TypeScript and production builds passed. Pending time-off counts now respect the selected range and deduplicate requests spanning weeks.
+
+- Ongoing series moves now preview and atomically update matching generated appointments, preserve individually edited occurrences, and persist a dated weekly pattern for later generation. Moves are limited to Monday–Saturday within the selected occurrence’s operational week. Future eligibility checks still apply; undo is blocked after affected records or the generated occurrence set change.

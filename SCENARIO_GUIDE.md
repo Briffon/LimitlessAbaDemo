@@ -14,7 +14,7 @@ All names and records are fictional. Sign in as `admin` with `demo123`, open **C
 10. **Saturday staffing shortage:** Review why no employee is available. Change the visit to 13:00–15:00, preview and approve; reselect it, choose an eligible replacement, preview and approve.
 11. **Employee assignment swap:** Open **Prepare an employee swap**, prepare the preselected pair, preview and approve.
 12. **No qualified therapist available:** Review the exclusion reasons. Leave the request uncovered for escalation or select **Cancel appointment** and approve; the demo does not invent a qualified employee.
-13. **Move matching recurring appointments:** Select **Prepare matching weekly occurrences**, review the dated changes, preview and approve. Unrelated appointments and the master template are unchanged.
+13. **Move matching recurring appointments:** Select **Preview ongoing series move**, review generated appointments and preserved exceptions, then approve. Later generated visits follow the new day and time; unrelated appointments remain unchanged. Choose a day in the same week. Undo is available while the affected visits and generated series remain unchanged.
 14. **Employee-approved scheduling exception:** Preview and approve the preselected assignment. The exception is an explicitly seeded fictional employee-granted record, not an automatically approved request.
 15. **Last-minute changes for multiple employees:** Review the prepared three-employee reassignment, adjust individual replacements if needed, preview and approve atomically.
 

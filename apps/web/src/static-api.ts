@@ -62,6 +62,8 @@ export async function staticApi(url:string,options?:RequestInit):Promise<any>{
   if(path==='/api/coverage/create/apply'&&method==='POST'){admin();const {previewToken:_token,...input}=body;return coverage.createAppointment(input,true,previewToken(body))}
   if(path==='/api/coverage/split/preview'&&method==='POST'){admin();return coverage.split(body,false)}
   if(path==='/api/coverage/split/apply'&&method==='POST'){admin();const {previewToken:_token,...input}=body;return coverage.split(input,true,previewToken(body))}
+  if(path==='/api/coverage/series-move/preview'&&method==='POST'){admin();return coverage.moveSeries(body.before,body.date,body.start,body.end,false)}
+  if(path==='/api/coverage/series-move/apply'&&method==='POST'){admin();return coverage.moveSeries(body.before,body.date,body.start,body.end,true,previewToken(body))}
   if(path==='/api/coverage/series/preview'&&method==='POST'){admin();return coverage.assignSeries(body.before,body.employee,false)}
   if(path==='/api/coverage/series/apply'&&method==='POST'){admin();return coverage.assignSeries(body.before,body.employee,true,previewToken(body))}
   if(path==='/api/coverage/preview'&&method==='POST'){admin();return coverage.preview(body.changes)}

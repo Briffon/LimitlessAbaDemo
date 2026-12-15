@@ -48,6 +48,7 @@ const seed=[
 
 export function createScheduleStore(db:DatabaseSync) {
  db.exec(`CREATE TABLE IF NOT EXISTS master_sessions(id INTEGER PRIMARY KEY, weekday INTEGER NOT NULL, start TEXT NOT NULL, end TEXT NOT NULL, rbt TEXT, bcba TEXT NOT NULL, client TEXT NOT NULL, location TEXT NOT NULL, recurrence TEXT NOT NULL);
+ CREATE TABLE IF NOT EXISTS recurring_patterns(id INTEGER PRIMARY KEY, template_id INTEGER NOT NULL, effective_week TEXT NOT NULL, weekday INTEGER NOT NULL, start TEXT NOT NULL, end TEXT NOT NULL, UNIQUE(template_id,effective_week));
  CREATE TABLE IF NOT EXISTS recurring_assignments(id INTEGER PRIMARY KEY, template_id INTEGER NOT NULL, effective_date TEXT NOT NULL, employee TEXT NOT NULL, UNIQUE(template_id,effective_date));
  CREATE TABLE IF NOT EXISTS schedule_weeks(week TEXT PRIMARY KEY);
  CREATE TABLE IF NOT EXISTS schedule_sessions(id INTEGER PRIMARY KEY, date TEXT NOT NULL, start TEXT NOT NULL, end TEXT NOT NULL, rbt TEXT, bcba TEXT NOT NULL, client TEXT NOT NULL, location TEXT NOT NULL, status TEXT NOT NULL, template_id INTEGER);
@@ -71,12 +72,14 @@ export function createScheduleStore(db:DatabaseSync) {
   db.exec('BEGIN IMMEDIATE');
   try {
    if(!db.prepare('SELECT week FROM schedule_weeks WHERE week=?').get(week)){
-    for(const row of master()){
+    for(const template of master()){
+     const pattern=db.prepare('SELECT weekday,start,end FROM recurring_patterns WHERE template_id=? AND effective_week<=? ORDER BY effective_week DESC LIMIT 1').get(template.id,week) as {weekday:number;start:string;end:string}|undefined;
+     const row=pattern?{...template,...pattern}:template;
      const even=((parity%2)+2)%2===0;
      if(row.recurrence==='alternate_a'&&!even || row.recurrence==='alternate_b'&&even) continue;
      const date=addDays(week,row.weekday);
      const absent=!!db.prepare('SELECT 1 FROM client_absences WHERE client=? AND start_date<=? AND end_date>=?').get(row.client,date,date);
-     const series=db.prepare('SELECT employee FROM recurring_assignments WHERE template_id=? AND effective_date<=? ORDER BY effective_date DESC LIMIT 1').get(row.id,date) as {employee:string}|undefined;
+     const series=db.prepare('SELECT employee FROM recurring_assignments WHERE template_id=? AND effective_date<=? ORDER BY effective_date DESC LIMIT 1').get(row.id,addDays(week,6)) as {employee:string}|undefined;
      let rbt=series?.employee??row.rbt;
      if(rbt&&!absent){
       const employee=demoEmployees().find(e=>e.name===rbt),period={employee:rbt,date,start:row.start,end:row.end},day=db.prepare("SELECT start,end FROM schedule_sessions WHERE rbt=? AND date=? AND status!='canceled'").all(rbt,date) as {start:string;end:string}[],weekVisits=db.prepare("SELECT start,end FROM schedule_sessions WHERE rbt=? AND date>=? AND date<? AND status!='canceled'").all(rbt,week,addDays(week,7)) as {start:string;end:string}[],staff=db.prepare("SELECT date,start,end,kind FROM staff_activities WHERE employee=? AND date>=? AND date<?").all(rbt,week,addDays(week,7)) as {date:string;start:string;end:string;kind:string}[],paid=staff.filter(a=>a.kind!=='break');
